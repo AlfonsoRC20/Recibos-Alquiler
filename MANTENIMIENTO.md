@@ -63,7 +63,9 @@ La idea: una petición real a la base de datos cada semana. No vale un simple
      https://TU-PROYECTO.supabase.co/rest/v1/perfiles?select=id&limit=1
      ```
 
-   - **Schedule:** cada **7 días** (o semanal, el día que prefieras).
+   - **Schedule:** cada **2 o 3 días** (o incluso diario). No lo pongas cada 7
+     días exactos: Supabase mide la actividad «durante la semana anterior» y un
+     retraso del programador puede dejarte justo en el límite.
 4. En **Advanced → Headers**, añade dos cabeceras con el valor de
    `VITE_SUPABASE_ANON_KEY` de tu `.env.local`:
 
@@ -92,7 +94,7 @@ HTTP(s) con las mismas cabeceras.
 - **GitHub Actions con `schedule`**: los workflows programados se desactivan
   solos tras 60 días sin actividad en el repositorio, y este repo pasa meses
   sin commits.
-- **Un ping cada minuto**: innecesario. Una vez por semana basta.
+- **Un ping cada minuto**: innecesario. Cada 2 o 3 días sobra.
 - **Ping a la portada de la web**: no toca la base de datos y no evita la pausa.
 
 ### Comprobar el ping a mano
@@ -107,6 +109,53 @@ Invoke-WebRequest -Uri $url -UseBasicParsing -Headers @{
 ```
 
 Debe devolver `StatusCode 200`.
+
+### Cómo saber que el ping funciona
+
+Un `200` en cron-job.org dice que la petición salió y fue aceptada. Para
+confirmar que llegó de verdad a tu base de datos, comprueba estas señales:
+
+**1. El historial de cron-job.org**
+
+En el panel del cronjob, **History** / **Last executions**:
+
+- Estado **200** y duración de unos cientos de milisegundos → correcto.
+- `521`, `503` o `540` → el proyecto estaba pausado o reiniciándose.
+- `401` o `403` → la cabecera `apikey` está mal copiada.
+- `404` → la tabla o la URL están mal escritas.
+
+Activa las **notificaciones por correo** del cronjob: así te avisa solo cuando
+algo falla.
+
+**2. Los logs de Supabase (la prueba definitiva)**
+
+Supabase Dashboard → **Logs** → **Logs Explorer**, y filtra:
+
+```
+request.path  like  %/rest/v1/perfiles%
+```
+
+Debes ver una entrada cada 2-3 días con:
+
+- `status 200`
+- `user_agent` de cron-job.org
+- `method GET`
+
+Si esas entradas aparecen, el ping está tocando la base de datos de verdad.
+
+**3. No recibes el aviso de pausa**
+
+Supabase manda un correo de advertencia **una semana antes** de pausar. Si no
+llega ninguno, el ping está cumpliendo su función.
+
+**4. Reports → API requests**
+
+En el panel del proyecto, la gráfica de peticiones muestra un pequeño pico
+periódico. Es la huella del ping.
+
+> Distingue bien: un `200` en `/rest/v1/...` es tu ping funcionando. Los errores
+> en `/rest-admin/v1/ready` son sondas internas de Supabase y no indican nada
+> sobre el ping.
 
 ---
 
