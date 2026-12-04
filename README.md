@@ -47,6 +47,15 @@ supabase/       Esquema SQL con RLS y migraciones 002-007
 legacy/fase0/   Versión inicial sin servidor (datos de ejemplo)
 ```
 
+## Mantenimiento
+
+La app está pensada para usarse una vez al mes y no tiene servidores que
+administrar: Vercel sirve la web y Supabase guarda los datos. El plan gratuito
+de Supabase pausa el proyecto tras 7 días sin actividad.
+
+Consulta [MANTENIMIENTO.md](MANTENIMIENTO.md) para el ping semanal, las copias
+de seguridad y la lista de comprobación mensual.
+
 ## Privacidad
 
 Contiene datos personales de terceros (DNI, domicilio). Lee
