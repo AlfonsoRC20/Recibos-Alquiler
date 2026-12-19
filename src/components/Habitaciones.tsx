@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { eliminarHabitacion, guardarHabitacion } from '../lib/datos'
 import type { Habitacion } from '../types'
 
 type FormHab = Omit<Habitacion, 'renta' | 'suministros'> & { renta: string; suministros: string }
@@ -27,13 +27,13 @@ export default function Habitaciones({ lista, onChange, propiedadId }: { lista: 
     if (!Number.isFinite(suministros) || suministros < 0) return setMsg('Los suministros no pueden ser negativos.')
     const { id, ...resto } = ed
     const datos = { ...resto, propiedad_id: propiedadId, renta, suministros }
-    const { error } = id ? await supabase.from('habitaciones').update(datos).eq('id', id) : await supabase.from('habitaciones').insert(datos)
+    const { error } = await guardarHabitacion(datos, id)
     if (error) return setMsg(error.message)
     setEd(null); setMsg(''); onChange()
   }
   async function borrar(h: Habitacion) {
     if (!h.id || !confirm(`¿Borrar la habitación ${h.numero} y los datos de ${h.inq_nombre}?`)) return
-    const { error } = await supabase.from('habitaciones').delete().eq('id', h.id)
+    const { error } = await eliminarHabitacion(h.id)
     if (error) setMsg(error.message); else onChange()
   }
   return (

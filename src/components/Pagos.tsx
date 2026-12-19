@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { guardarPago } from '../lib/datos'
 import { MESES, type Habitacion, type PagoHabitacion, type Perfil, type Recibo } from '../types'
 import Historial from './Historial'
 
@@ -23,9 +23,9 @@ export default function Pagos({ perfil, habs, recs, pagos, propiedadId, onChange
   async function alternar(h: Habitacion, mes: number) {
     if (!h.id) return
     const pagado = estaPagado(h, mes)
-    const { error } = await supabase.from('pagos_habitacion').upsert({
+    const { error } = await guardarPago({
       propiedad_id: propiedadId, habitacion_id: h.id, anio, mes, pagado: !pagado, fecha_pago: pagado ? null : hoy(),
-    }, { onConflict: 'habitacion_id,anio,mes' })
+    })
     if (error) setMsg('No se pudo guardar el pago: ' + error.message)
     else { setMsg(pagado ? `Hab. ${h.numero} · ${MESES[mes]} ${anio} marcado como pendiente.` : `Hab. ${h.numero} · ${MESES[mes]} ${anio} marcado como pagado.`); setMesSel(mes); onChange() }
   }

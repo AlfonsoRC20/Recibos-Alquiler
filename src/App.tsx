@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { configured, supabase } from './lib/supabase'
+import { leerUltimaCopia, necesitaCopia } from './lib/copias'
+import {
+  leerPerfil, listarPropiedades, listarHabitaciones, listarRecibos, listarPagos,
+  listarRecibosGaraje, listarFacturas,
+} from './lib/datos'
+import { cargarDatosEjemplo } from './lib/ejemplo'
+import { hayPin } from './lib/pin'
 import type { FacturaSuministro, Habitacion, PagoHabitacion, Perfil, Propiedad, Recibo, ReciboGaraje } from './types'
-import Login from './components/Login'
-import PerfilForm from './components/Perfil'
+import Bloqueo from './components/Bloqueo'
+import MisDatos from './components/MisDatos'
 import Propiedades from './components/Propiedades'
 import PropiedadForm from './components/PropiedadForm'
 import PropiedadMenu from './components/PropiedadMenu'
@@ -23,53 +28,58 @@ function leerRuta(): Ruta {
 }
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null), [listo, setListo] = useState(false)
   const [perfil, setPerfil] = useState<Perfil>(PERFIL_VACIO), [props, setProps] = useState<Propiedad[]>([]), [cargadas, setCargadas] = useState(false)
   const [habs, setHabs] = useState<Habitacion[]>([]), [recs, setRecs] = useState<Recibo[]>([])
   const [pagos, setPagos] = useState<PagoHabitacion[]>([]), [recsGaraje, setRecsGaraje] = useState<ReciboGaraje[]>([])
   const [facturasSum, setFacturasSum] = useState<FacturaSuministro[]>([])
   const [err, setErr] = useState('')
   const [ruta, setRuta] = useState<Ruta>(leerRuta)
+  // PIN opcional: al abrir la app, si hay PIN configurado, se pide antes de mostrar nada.
+  const [pinActivo, setPinActivo] = useState<boolean | null>(null), [desbloqueado, setDesbloqueado] = useState(false)
+  const [avisoCopia, setAvisoCopia] = useState(false), [avisoCerrado, setAvisoCerrado] = useState(false)
 
   useEffect(() => { const f = () => setRuta(leerRuta()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
   const ir = (id: string | null, sec = 'menu') => { location.hash = id ? `/${id}/${sec}` : sec === 'datos' ? '/datos' : '' }
 
   useEffect(() => {
-    if (!configured) { setListo(true); return }
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setListo(true) })
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => sub.subscription.unsubscribe()
+    hayPin().then(activo => setPinActivo(activo)).catch(() => setPinActivo(false))
   }, [])
 
   const cargarGlobal = useCallback(async () => {
-    const [p, pr] = await Promise.all([
-      supabase.from('perfiles').select('nombre,dni,direccion,telefono,iban,banco').maybeSingle(),
-      supabase.from('propiedades').select('*').order('created_at')])
-    const e = p.error ?? pr.error
-    setErr(e ? 'Si acabas de actualizar la aplicación, ejecuta las migraciones pendientes de supabase/ (004_propiedades.sql a 007_borrados.sql). ' + e.message : '')
-    setPerfil((p.data as Perfil) ?? PERFIL_VACIO); setProps((pr.data as Propiedad[]) ?? []); setCargadas(true)
+    try {
+      const [p, pr, ultima] = await Promise.all([leerPerfil(), listarPropiedades(), leerUltimaCopia()])
+      setPerfil(p); setProps(pr); setErr('')
+      // Recordatorio de copia: solo si ya hay propiedades y nunca se exportó o hace más de 30 días.
+      setAvisoCopia(pr.length > 0 && necesitaCopia(ultima))
+    } catch (e) {
+      setErr('No se pudieron leer los datos guardados en este dispositivo: ' + (e as Error).message)
+    }
+    setCargadas(true)
   }, [])
   const cargarProp = useCallback(async (id: string) => {
-    const [h, r, pg, rg, fs] = await Promise.all([
-      supabase.from('habitaciones').select('*').eq('propiedad_id', id).order('numero'),
-      supabase.from('recibos').select('*').eq('propiedad_id', id).order('anio', { ascending: false }).order('secuencia', { ascending: false }),
-      supabase.from('pagos_habitacion').select('*').eq('propiedad_id', id),
-      supabase.from('recibos_garaje').select('*').eq('propiedad_id', id).order('anio', { ascending: false }).order('mes', { ascending: false }),
-      supabase.from('facturas_suministros').select('*').eq('propiedad_id', id).order('anio', { ascending: false }).order('mes', { ascending: false })])
-    const e = h.error ?? r.error ?? pg.error ?? rg.error ?? fs.error
-    if (e) setErr('Si acabas de actualizar la aplicación, ejecuta las migraciones pendientes de supabase/ (005_garajes_pagos.sql a 007_borrados.sql) en Supabase. ' + e.message)
-    else setErr('')
-    setHabs((h.data as Habitacion[]) ?? []); setRecs((r.data as Recibo[]) ?? [])
-    setPagos((pg.data as PagoHabitacion[]) ?? []); setRecsGaraje((rg.data as ReciboGaraje[]) ?? [])
-    setFacturasSum((fs.data as FacturaSuministro[]) ?? [])
+    try {
+      const [h, r, pg, rg, fs] = await Promise.all([
+        listarHabitaciones(id), listarRecibos(id), listarPagos(id), listarRecibosGaraje(id), listarFacturas(id)])
+      setErr('')
+      setHabs(h); setRecs(r); setPagos(pg); setRecsGaraje(rg); setFacturasSum(fs)
+    } catch (e) {
+      setErr('No se pudieron leer los datos de la propiedad: ' + (e as Error).message)
+    }
   }, [])
-  useEffect(() => { if (session) void cargarGlobal(); else { setPerfil(PERFIL_VACIO); setProps([]); setHabs([]); setRecs([]); setPagos([]); setRecsGaraje([]); setFacturasSum([]); setCargadas(false) } }, [session, cargarGlobal])
-  useEffect(() => { if (session && ruta.id) void cargarProp(ruta.id); else { setHabs([]); setRecs([]); setPagos([]); setRecsGaraje([]); setFacturasSum([]) } }, [session, ruta.id, cargarProp])
+  useEffect(() => { void cargarGlobal() }, [cargarGlobal])
+  useEffect(() => {
+    if (ruta.id) void cargarProp(ruta.id)
+    else { setHabs([]); setRecs([]); setPagos([]); setRecsGaraje([]); setFacturasSum([]) }
+  }, [ruta.id, cargarProp])
 
-  if (!listo) return null
-  if (!configured) return <main><div className="card"><h1>Falta configurar Supabase</h1>
-    <p>Copia <code>.env.example</code> a <code>.env.local</code>, rellena la URL y la clave, y reinicia. Pasos en el README.</p></div></main>
-  if (!session) return <Login />
+  const recargarTodo = async () => { await cargarGlobal(); if (ruta.id) await cargarProp(ruta.id) }
+  const cargarEjemplo = async () => {
+    try { await cargarDatosEjemplo(); setAvisoCerrado(false); await recargarTodo(); ir(null) }
+    catch (e) { setErr('No se pudieron cargar los datos de ejemplo: ' + (e as Error).message) }
+  }
+
+  if (pinActivo === null) return null
+  if (pinActivo && !desbloqueado) return <Bloqueo onDesbloquear={() => setDesbloqueado(true)} />
 
   const p = ruta.id ? props.find(x => x.id === ruta.id) : undefined
   const abrirPropiedad = async (id: string, tipo?: Propiedad['tipo']) => {
@@ -77,12 +87,18 @@ export default function App() {
     const t = tipo ?? props.find(x => x.id === id)?.tipo
     ir(id, t === 'garaje' ? 'plaza' : 'menu')
   }
-  const recargarTodo = async () => { await cargarGlobal(); if (ruta.id) await cargarProp(ruta.id) }
   const soloCasas = <div className="card"><p>Esta sección solo está disponible para casas o viviendas.</p><button onClick={() => ir(p?.id ?? null)}>Volver</button></div>
   let vista
-  if (ruta.sec === 'datos') vista = <PerfilForm key={JSON.stringify(perfil)} perfil={perfil} userId={session.user.id} onSaved={cargarGlobal} />
+  if (ruta.sec === 'datos') vista = (
+    <MisDatos perfil={perfil} pinActivo={pinActivo}
+      onPerfilGuardado={() => void cargarGlobal()}
+      onPinCambio={activo => { setPinActivo(activo); if (activo) setDesbloqueado(true) }}
+      onImportada={() => { setAvisoCerrado(false); void recargarTodo(); ir(null) }}
+      onBorrarTodo={() => { setAvisoCerrado(false); void recargarTodo(); ir(null) }}
+      onCopiaHecha={() => setAvisoCopia(false)} />
+  )
   else if (!cargadas) vista = <p className="mu">Cargando…</p>
-  else if (!ruta.id) vista = <Propiedades lista={props} onAbrir={abrirPropiedad} onCreada={cargarGlobal} />
+  else if (!ruta.id) vista = <Propiedades lista={props} onAbrir={abrirPropiedad} onCreada={cargarGlobal} onEjemplo={props.length === 0 ? () => void cargarEjemplo() : undefined} />
   else if (!p) vista = <div className="card"><p>No se encontró esa propiedad.</p><button onClick={() => ir(null)}>Volver a mis propiedades</button></div>
   else vista = (
     <div>
@@ -105,10 +121,22 @@ export default function App() {
   return (
     <main>
       <div className="bar"><h1>Gestión de alquileres</h1>
-        <span><button onClick={() => ir(null, 'datos')}>Mis datos</button> <button onClick={() => supabase.auth.signOut()}>Salir</button></span></div>
-      <p className="mu">{session.user.email}</p>
+        <span>
+          <button onClick={() => ir(null, 'datos')}>Mis datos</button>
+          {pinActivo && <> <button onClick={() => setDesbloqueado(false)}>Bloquear</button></>}
+        </span></div>
+      <p className="mu">Tus datos se guardan solo en este dispositivo.</p>
       {ruta.sec === 'datos' && <button onClick={() => ir(null)}>← Propiedades</button>}
       {err && <p className="err">{err}</p>}
+      {avisoCopia && !avisoCerrado && ruta.sec !== 'datos' && (
+        <div className="card aviso">
+          <p><b>¿Guardas una copia de tus datos?</b> Nunca has exportado una copia o hace más de 30 días que no lo haces. Si se borran los datos de este navegador, no se podrán recuperar.</p>
+          <div className="bar">
+            <button className="p" onClick={() => ir(null, 'datos')}>Ir a Mis datos</button>
+            <button onClick={() => setAvisoCerrado(true)}>Ocultar</button>
+          </div>
+        </div>
+      )}
       {vista}
     </main>
   )

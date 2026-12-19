@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { generarReciboGaraje, totalGaraje } from '../lib/pdfGaraje'
 import { letras } from '../lib/letras'
-import { supabase } from '../lib/supabase'
+import { crearReciboGaraje, eliminarReciboGaraje } from '../lib/datos'
 import { MESES, type Perfil, type Propiedad, type ReciboGaraje } from '../types'
 
 const eur = (n: number) => n.toFixed(2).replace('.', ',') + ' €'
@@ -21,12 +21,11 @@ export default function PlazaGaraje({ perfil, p, recibos, onCambio, onEditar }:
     if (!fecha || mes === '' || anio === '' || precio === '' || busy) return
     setBusy(true); setMsg('')
     const datos = { fecha, mes, anio, precio: Number(precio), ipc: ipc === '' ? 0 : Number(ipc), concepto: 'Alquiler de plaza de garaje' }
-    // La tabla usa fecha_pago; «fecha» solo se usa para el PDF.
-    const { error } = await supabase.from('recibos_garaje').insert({
+    const { error } = await crearReciboGaraje({
       propiedad_id: p.id, fecha_pago: fecha, mes, anio, precio: datos.precio, ipc: datos.ipc, concepto: datos.concepto,
-    }).select('id').single()
+    })
     if (error) {
-      setMsg(error.code === '23505' ? 'Ya hay un recibo de esta plaza para ese mes. Elimínalo antes de emitir otro.' : 'No se pudo guardar el recibo: ' + error.message)
+      setMsg(error.code === 'duplicado' ? 'Ya hay un recibo de esta plaza para ese mes. Elimínalo antes de emitir otro.' : 'No se pudo guardar el recibo: ' + error.message)
     } else {
       try { generarReciboGaraje(perfil, p, datos); setMsg('Recibo guardado y descargado.'); onCambio() }
       catch (e) { setMsg('Recibo guardado, pero falló el PDF: ' + (e as Error).message); onCambio() }
@@ -43,7 +42,7 @@ export default function PlazaGaraje({ perfil, p, recibos, onCambio, onEditar }:
 
   async function borrar(r: ReciboGaraje) {
     if (!confirm(`¿Eliminar el recibo de ${MESES[r.mes]} ${r.anio}?`)) return
-    const { error } = await supabase.from('recibos_garaje').delete().eq('id', r.id)
+    const { error } = await eliminarReciboGaraje(r.id)
     if (error) setMsg(error.message); else { setMsg('Recibo eliminado.'); onCambio() }
   }
 

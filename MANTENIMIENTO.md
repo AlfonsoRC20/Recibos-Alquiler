@@ -2,288 +2,153 @@
 
 Guía para el uso real de la aplicación: **una sesión al mes**.
 
-No hay servidores que administrar. Vercel sirve archivos estáticos desde su CDN
-y Supabase gestiona la base de datos. Lo único que hay que cuidar es que el
-proyecto de Supabase no se pause y que exista una copia de seguridad.
+No hay servidores que administrar ni bases de datos que se pausen. Vercel sirve
+archivos estáticos desde su CDN y tus datos viven únicamente en el navegador del
+dispositivo donde usas la app. Lo único que hay que cuidar es **hacer copias de
+seguridad**.
 
 ## Arquitectura
 
 | Pieza | Dónde vive | ¿Se apaga sola? | Coste en reposo |
 |---|---|---|---|
-| App (React + Vite) | Vercel (CDN) | No | 0 € |
-| Base de datos y login | Supabase | **Sí, a los 7 días** | 0 € |
+| App (React + Vite, PWA) | Vercel (CDN) | No | 0 € |
+| Tus datos | IndexedDB del navegador de tu dispositivo | Si borras los datos del navegador, sí (por eso hay copias) | 0 € |
 | PDFs | Se generan en el navegador | — | 0 € |
+| Copias de seguridad | Archivo JSON donde tú lo guardes (OneDrive, pendrive…) | Depende de ti | 0 € |
 
-## Por qué se paró Supabase
+Sin Supabase, sin login, sin pings y sin pausas.
 
-No es un fallo. El plan gratuito pausa los proyectos con **poca actividad
-durante 7 días**. Un uso mensual entra de lleno en ese caso.
+## Rutina mensual
 
-- Se puede reanudar durante **1 año** desde la pausa.
-- Al reanudar vuelve todo: datos, URL, claves y configuración.
-- Tarda unos minutos.
+1. Abre la app (o el icono instalado). Si tienes PIN, introdúcelo.
+2. Trabaja con normalidad: recibos, pagos, suministros…
+3. Al terminar, entra en **Mis datos → Exportar copia** y guarda el archivo
+   `recibos-alquiler-copia-AAAA-MM-DD.json` en tu nube o en un pendrive.
+4. Si quieres usar los datos en otro dispositivo, lleva ese archivo y usa
+   **Mis datos → Importar copia** en el otro.
+5. Revisa de vez en cuando que la copia abre y que los datos están.
 
-En el plan Pro (~25 $/mes) los proyectos **no se pausan**, pero tampoco se
-pueden pausar a mano: habría que mover el proyecto a una organización Free.
-
-## Decisión: mantenerla viva con un ping semanal
-
-Recomiendo esta opción frente a pausar y reanudar manualmente:
-
-- **Pausar no ahorra dinero.** En Free pagas 0 € esté encendida o apagada.
-  Solo ahorras recursos a Supabase, no a ti.
-- **Reanudar no es instantáneo.** Son unos minutos y ocurre justo el día que
-  necesitas trabajar.
-- **Hay que acordarse.** Si un mes olvidas reanudar, la app falla sin motivo.
-- **El plazo de restauración es de 1 año.** Cuanto más tiempo pasa un proyecto
-  pausado, más depende de que Supabase mantenga compatibles sus copias.
-- La documentación oficial **no fija un número máximo de pausas**, pero no
-  conviene basar el flujo de trabajo en ello. Si el panel te muestra un aviso
-  de límite, hazle caso.
-
-Un ping semanal es automático, gratuito y elimina la posibilidad de
-encontrarte la aplicación caída el día que la necesitas.
-
----
-
-## Opción A: ping semanal (recomendada)
-
-La idea: una petición real a la base de datos cada semana. No vale un simple
-*health check*; debe ser una consulta.
-
-### Con cron-job.org
-
-1. Crea una cuenta gratuita en [cron-job.org](https://cron-job.org).
-2. **Create cronjob**.
-3. Rellena:
-   - **Title:** `Supabase recibos-alquiler`
-   - **URL:**
-
-     ```
-     https://TU-PROYECTO.supabase.co/rest/v1/perfiles?select=id&limit=1
-     ```
-
-   - **Schedule:** cada **2 o 3 días** (o incluso diario). No lo pongas cada 7
-     días exactos: Supabase mide la actividad «durante la semana anterior» y un
-     retraso del programador puede dejarte justo en el límite.
-4. En **Advanced → Headers**, añade dos cabeceras con el valor de
-   `VITE_SUPABASE_ANON_KEY` de tu `.env.local`:
-
-   ```
-   apikey: TU_CLAVE_ANON
-   Authorization: Bearer TU_CLAVE_ANON
-   ```
-
-5. Guarda y pulsa **Test run**. Debe responder **200** con `[]`.
-
-La respuesta `[]` es correcta: RLS impide que un visitante anónimo vea filas,
-pero la consulta sí llega a la base de datos y cuenta como actividad.
-
-> La clave `anon` es pública por diseño: ya viaja en el JavaScript de la web.
-> Lo que protege los datos es RLS. **Nunca** pongas aquí la clave
-> `service_role`.
-
-### Alternativa: UptimeRobot
-
-[UptimeRobot](https://uptimerobot.com) cada 5 minutos hace lo mismo y además te
-avisa por correo si la base de datos deja de responder. Configura un monitor
-HTTP(s) con las mismas cabeceras.
-
-### Lo que NO conviene
-
-- **GitHub Actions con `schedule`**: los workflows programados se desactivan
-  solos tras 60 días sin actividad en el repositorio, y este repo pasa meses
-  sin commits.
-- **Un ping cada minuto**: innecesario. Cada 2 o 3 días sobra.
-- **Ping a la portada de la web**: no toca la base de datos y no evita la pausa.
-
-### Comprobar el ping a mano
-
-```powershell
-$url = 'https://TU-PROYECTO.supabase.co/rest/v1/perfiles?select=id&limit=1'
-$key = 'TU_CLAVE_ANON'
-Invoke-WebRequest -Uri $url -UseBasicParsing -Headers @{
-  apikey        = $key
-  Authorization = "Bearer $key"
-} | Select-Object StatusCode
-```
-
-Debe devolver `StatusCode 200`.
-
-### Cómo saber que el ping funciona
-
-Un `200` en cron-job.org dice que la petición salió y fue aceptada. Para
-confirmar que llegó de verdad a tu base de datos, comprueba estas señales:
-
-**1. El historial de cron-job.org**
-
-En el panel del cronjob, **History** / **Last executions**:
-
-- Estado **200** y duración de unos cientos de milisegundos → correcto.
-- `521`, `503` o `540` → el proyecto estaba pausado o reiniciándose.
-- `401` o `403` → la cabecera `apikey` está mal copiada.
-- `404` → la tabla o la URL están mal escritas.
-
-Activa las **notificaciones por correo** del cronjob: así te avisa solo cuando
-algo falla.
-
-**2. Los logs de Supabase (la prueba definitiva)**
-
-Supabase Dashboard → **Logs** → **Logs Explorer**, y filtra:
-
-```
-request.path  like  %/rest/v1/perfiles%
-```
-
-Debes ver una entrada cada 2-3 días con:
-
-- `status 200`
-- `user_agent` de cron-job.org
-- `method GET`
-
-Si esas entradas aparecen, el ping está tocando la base de datos de verdad.
-
-**3. No recibes el aviso de pausa**
-
-Supabase manda un correo de advertencia **una semana antes** de pausar. Si no
-llega ninguno, el ping está cumpliendo su función.
-
-**4. Reports → API requests**
-
-En el panel del proyecto, la gráfica de peticiones muestra un pequeño pico
-periódico. Es la huella del ping.
-
-> Distingue bien: un `200` en `/rest/v1/...` es tu ping funcionando. Los errores
-> en `/rest-admin/v1/ready` son sondas internas de Supabase y no indican nada
-> sobre el ping.
-
----
-
-## Opción B: pausar y reanudar a mano
-
-Válida si prefieres control total y no quieres servicios de terceros.
-
-**Al terminar la sesión mensual:**
-
-1. Supabase Dashboard → tu proyecto.
-2. **Project Settings → General**.
-3. **Pause project** y confirma.
-
-**Antes de la siguiente sesión:**
-
-1. Dashboard → organización → proyecto pausado.
-2. **Resume project**.
-3. Espera a que termine y comprueba que la web carga.
-
-Ten en cuenta:
-
-- Ventana de **1 año** para reanudar.
-- Mientras está pausada, la web muestra errores al iniciar sesión.
-- Ponte un recordatorio el día antes de cada uso.
-- Después de reanudar, revisa que RLS sigue activo (ver checklist).
-
----
-
-## Checklist mensual
-
-Antes o después de cada sesión de trabajo:
-
-- [ ] **La base de datos responde.** Abre la app y comprueba que puedes iniciar
-      sesión.
-- [ ] **Copia de seguridad** del mes (ver siguiente apartado).
-- [ ] **RLS activo en todas las tablas.** En SQL Editor:
-
-      ```sql
-      select tablename, rowsecurity
-      from pg_tables
-      where schemaname = 'public'
-      order by tablename;
-      ```
-
-      Todo debe salir en `true`. Si alguna tabla sale en `false`, tus datos
-      quedan expuestos con la clave `anon`: corrígelo antes de seguir.
-
-- [ ] **PRs de Dependabot.** Fusiona los parches de npm. Los cambios de versión
-      mayor de las acciones de GitHub, revísalos antes.
-- [ ] **Pestaña Security del repositorio.** Sin alertas nuevas de secret
-      scanning.
-- [ ] **Prueba de aislamiento** (una vez al trimestre): entra con una segunda
-      cuenta y confirma que no ve datos de la primera.
+La app avisa con un recuadro si nunca has exportado una copia o si han pasado
+más de 30 días desde la última.
 
 ## Copias de seguridad
 
-El plan Free **no tiene copias automáticas**. Sin copia, un borrado accidental
-no tiene vuelta atrás.
+Los datos solo están en el almacenamiento local del navegador (IndexedDB). Se
+pierden si:
 
-### Crear la copia
+- borras los datos de navegación / «datos de sitios» de ese dominio,
+- usas el modo incógnito (no guarda nada al cerrarlo),
+- desinstalas o restableces el navegador o el dispositivo,
+- en iPhone/iPad, si usas Safari sin instalar la app y pasas mucho tiempo sin abrirla
+  (Safari puede liberar almacenamiento de webs no instaladas).
 
-1. Dashboard → **Connect** (o Project Settings → Database → Connection string).
-2. Copia la cadena del **Session pooler**.
-3. Ejecuta:
+Por eso:
 
-   ```powershell
-   $fecha = Get-Date -Format 'yyyy-MM'
-   pg_dump "postgresql://postgres.TU_REF:TU_PASSWORD@aws-0-TU_REGION.pooler.supabase.com:5432/postgres" `
-     -f "C:\Backups\recibos-$fecha.sql"
-   ```
-
-`pg_dump` viene con PostgreSQL o pgAdmin. Si no lo tienes:
-
-```powershell
-winget install PostgreSQL.PostgreSQL
-```
+- **Instala la app** en la pantalla de inicio (menos probabilidad de que el navegador
+  libere el almacenamiento).
+- **Exporta una copia cada mes** y guárdala fuera del dispositivo.
+- Conserva al menos las 3 últimas copias.
+- Las copias contienen datos personales (DNI, IBAN, direcciones). Guárdalas en tu nube
+  privada o cifradas, y bórralas cuando ya no las necesites. No las subas a GitHub:
+  `.gitignore` y el CI bloquean los nombres `recibos-alquiler-copia-*.json` y `copia*.json`.
 
 ### Restaurar una copia
 
-```powershell
-psql "postgresql://postgres.TU_REF:TU_PASSWORD@aws-0-TU_REGION.pooler.supabase.com:5432/postgres" `
-  -f "C:\Backups\recibos-2026-12.sql"
-```
+**Mis datos → Importar copia** y elige el archivo JSON. Se validan los datos y, si
+todo es correcto, se reemplazan todos los datos actuales (operación atómica: si el
+archivo no es válido, no se toca nada).
 
-### Dónde guardarlas
+### Cambiar de dispositivo o de dirección
 
-- Fuera del repositorio y **fuera de OneDrive**.
-- Preferiblemente cifradas (7-Zip con contraseña o BitLocker).
-- Conserva al menos las 3 últimas.
-- Comprueba de vez en cuando que el archivo abre y no está vacío.
+Los datos pertenecen a la combinación **navegador + dispositivo + dirección exacta**
+de la app. Si cambias de móvil, de navegador o de dominio (por ejemplo de una URL de
+*preview* de Vercel a la de producción), la app aparecerá vacía: exporta la copia en
+el origen antiguo e impórtala en el nuevo. No mezcles orígenes con datos reales.
+
+No hay sincronización automática entre dispositivos: el dispositivo donde trabajas es
+el que manda y los demás reciben la copia cuando la importas.
+
+## PIN de apertura (opcional)
+
+- Se activa, cambia o quita en **Mis datos → PIN de apertura**.
+- Se pide al abrir la app y se puede bloquear al momento con el botón **Bloquear**.
+- Es una barrera para que otra persona con acceso a tu dispositivo desbloqueado no vea
+  tus datos. **No cifra** la base de datos: alguien con conocimientos y acceso al
+  navegador podría leerla.
+- **No se puede recuperar si lo olvidas.** Si lo olvidas, tendrás que borrar los datos
+  del sitio en el navegador (se pierden los datos) y restaurar la última copia que
+  tengas. Por eso es importante exportar copias.
+
+## Instalar como app (PWA)
+
+- **Android (Chrome/Edge):** menú ⋮ → «Instalar app» o «Añadir a pantalla de inicio».
+- **iPhone/iPad (Safari):** Compartir → «Añadir a pantalla de inicio».
+- **PC (Chrome/Edge):** icono de instalar en la barra de direcciones.
+
+Una vez instalada se abre a pantalla completa y funciona sin conexión (el service
+worker guarda en caché el HTML, el JavaScript, el CSS y los iconos). Para actualizar
+a una versión nueva hace falta haber abierto la app al menos una vez con conexión.
+
+## Migrar desde la versión con Supabase
+
+La app antigua guardaba los datos en Supabase y se pausaba a los 7 días sin actividad.
+Para pasar los datos a la app local:
+
+1. `npm install`
+2. `npm run exportar-supabase`
+   - Usa la URL y la clave `anon` de `.env.local` (o de `VITE_SUPABASE_URL` /
+     `VITE_SUPABASE_ANON_KEY`).
+   - Pide el correo y la contraseña de tu cuenta de Supabase (no se guardan).
+   - Genera `recibos-alquiler-copia-AAAA-MM-DD.json` en la carpeta actual. Puedes
+     indicar otro destino con `--salida "C:\Backups\mis-datos.json"`.
+   - Si el proyecto de Supabase está pausado, el script avisará con un error
+     `HTTP 521` / «no responde». Entra en <https://supabase.com/dashboard>, abre el
+     proyecto y pulsa **Restore project** / **Resume project**; espera 1–2 minutos y
+     vuelve a ejecutar el script. Si el proyecto llevaba mucho tiempo pausado o se
+     eliminó, los datos pueden no recuperarse: Supabase suele avisar en el panel.
+3. Abre la app nueva → **Mis datos → Importar copia** → elige el archivo.
+4. Comprueba propiedades, habitaciones, recibos, pagos, garajes y facturas.
+5. Cuando estés tranquilo/a, borra el archivo de exportación del equipo si ya tienes
+   copias guardadas en un sitio seguro, y elimina el proyecto de Supabase.
 
 ## Vercel
 
-**No pauses el proyecto.** La app es estática, se sirve desde CDN, no duerme y
-no cuesta nada en reposo. Si la pausas, los visitantes ven un error 503 y no
-ahorras nada en el plan Hobby.
+**No pauses el proyecto.** La app es estática, se sirve desde CDN, no duerme y no
+cuesta nada en reposo. Si la pausas, los visitantes ven un error 503 y no ahorras nada
+en el plan Hobby.
 
 Revisa una vez al mes:
 
 - [ ] El último despliegue de `main` está en verde.
-- [ ] Las variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` siguen
-      definidas en **Settings → Environment Variables**.
-- [ ] No existe ninguna variable con `service_role`.
+- [ ] Ya no hacen falta las variables `VITE_SUPABASE_URL` ni `VITE_SUPABASE_ANON_KEY`:
+      puedes borrarlas de **Settings → Environment Variables**.
+- [ ] No existe ninguna variable con datos personales ni secretos.
+- [ ] Abre la app publicada y comprueba que carga y que ves tus datos.
 
-## Si la app no carga
+## Si la app no funciona
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
-| Error al iniciar sesión, el resto carga | Proyecto pausado | Reanudar en Supabase |
-| Página en blanco o 404 | Dominio o despliegue | Revisar Vercel → Deployments |
-| «Invalid API key» | Clave cambiada o mal copiada | Actualizar variable en Vercel |
-| Entra pero no ve datos | RLS o sesión caducada | Volver a iniciar sesión; revisar RLS |
-| Todo vacío tras reanudar | Restauración en curso | Esperar unos minutos |
+| La app se abre vacía | Otro dispositivo, navegador u origen; o se borraron los datos del sitio | Exporta/importa la copia; usa siempre la misma dirección y navegador |
+| «No se pudieron leer los datos… bloqueada por otra pestaña» | Otra pestaña con la app abierta | Cierra las demás pestañas de la app y recarga |
+| Pide PIN y no lo recuerdas | PIN olvidado (no se puede recuperar) | Borra los datos del sitio en el navegador y restaura la última copia |
+| «No se pudo importar: El archivo no es una copia…» | Archivo equivocado | Elige un `recibos-alquiler-copia-*.json` exportado por la app o por el script |
+| «La copia se creó con una versión más nueva…» | Copia de una versión futura | Actualiza la app (recarga con conexión) antes de importarla |
+| `npm run exportar-supabase` dice «El proyecto de Supabase no responde (HTTP 521)» o «No se pudo conectar (ENOTFOUND)» | Proyecto de Supabase pausado (o eliminado), sin conexión o URL incorrecta en `.env.local` | Reanuda el proyecto en <https://supabase.com/dashboard> (Restore/Resume), espera 1–2 minutos y reintenta; revisa `VITE_SUPABASE_URL` |
+| No aparece la opción de instalar | Falta HTTPS, ya está instalada o el navegador no lo permite | Usa la URL de producción (HTTPS) en Chrome/Edge/Safari; en iPhone, «Añadir a pantalla de inicio» |
+| Los cambios no se ven tras un despliegue | El service worker sirve la versión anterior | Cierra y vuelve a abrir la app con conexión; si no, recarga forzada |
+| Un recibo no se emite: «Ya hay un recibo emitido…» | Ya existe un recibo de esa habitación y mes | Anúlalo en «Historial» y emite otro |
 
 ## Costes
 
 | Servicio | Plan | Coste |
 |---|---|---|
 | Vercel | Hobby | 0 € |
-| Supabase | Free | 0 € |
-| cron-job.org | Free | 0 € |
+| Almacenamiento local (IndexedDB) | — | 0 € |
+| Copias (tu nube o pendrive) | El que ya tengas | 0 € |
 | Dominio (opcional) | — | ~10 €/año |
-
-Solo tiene sentido pasar a Supabase Pro (~25 $/mes) si necesitas que nunca se
-pause, copias automáticas diarias o más de 500 MB de base de datos.
 
 ## Referencias
 
-- [Supabase: Project Pausing](https://supabase.com/docs/guides/platform/project-pausing)
 - [Vercel: Managing projects](https://vercel.com/docs/projects/managing-projects)
 - [SECURITY.md](SECURITY.md)

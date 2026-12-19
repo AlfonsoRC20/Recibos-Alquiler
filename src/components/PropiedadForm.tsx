@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { actualizarPropiedad, crearPropiedad, eliminarPropiedad } from '../lib/datos'
 import type { Propiedad } from '../types'
 
 type Campos = Pick<Propiedad, 'tipo' | 'nombre' | 'calle' | 'codigo_postal' | 'ciudad' | 'provincia'>
@@ -15,11 +15,14 @@ export default function PropiedadForm({ inicial, onGuardada, onCancelar, onElimi
     setBusy(true); setMsg('')
     if (inicial) {
       const { tipo: _t, ...resto } = f
-      const { error } = await supabase.from('propiedades').update(resto).eq('id', inicial.id)
+      const { error } = await actualizarPropiedad(inicial.id, resto)
       if (error) setMsg(error.message); else onGuardada(inicial.id, inicial.tipo)
     } else {
-      const { data, error } = await supabase.from('propiedades').insert(f).select('id').single()
-      if (error) setMsg(error.message); else onGuardada(data.id, f.tipo as Propiedad['tipo'])
+      const { data: id, error } = await crearPropiedad({
+        tipo: f.tipo as Propiedad['tipo'], nombre: f.nombre, calle: f.calle,
+        codigo_postal: f.codigo_postal, ciudad: f.ciudad, provincia: f.provincia,
+      })
+      if (error || !id) setMsg(error?.message ?? 'No se pudo crear la propiedad.'); else onGuardada(id, f.tipo as Propiedad['tipo'])
     }
     setBusy(false)
   }
@@ -31,13 +34,10 @@ export default function PropiedadForm({ inicial, onGuardada, onCancelar, onElimi
       : 'Se borrarán también sus habitaciones, recibos, pagos y facturas de suministros.'
     if (!confirm(`¿Eliminar ${esGaraje ? 'la plaza de garaje' : 'la casa'} «${inicial.nombre}»? ${detalle} Esta acción no se puede deshacer.`)) return
     setBusy(true); setMsg('')
-    // La migración 007 hace que se borren en cascada habitaciones, recibos, pagos y facturas.
-    const { error } = await supabase.from('propiedades').delete().eq('id', inicial.id)
-    if (error) {
-      setMsg(error.code === '23503'
-        ? 'No se pudo eliminar: ejecuta supabase/007_borrados.sql en Supabase para activar el borrado en cascada.'
-        : 'No se pudo eliminar la propiedad: ' + error.message)
-    } else onEliminada?.()
+    // Se borran también sus habitaciones, recibos, pagos y facturas.
+    const { error } = await eliminarPropiedad(inicial.id)
+    if (error) setMsg('No se pudo eliminar la propiedad: ' + error.message)
+    else onEliminada?.()
     setBusy(false)
   }
   return (

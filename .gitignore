@@ -9,8 +9,11 @@ datos-reales/
 *.log
 .env
 .env.*
-!.env.example
 vercel-recovery-codes*.txt
+# Copias de seguridad con datos personales (exportadas desde la app o desde Supabase)
+recibos-alquiler-copia-*.json
+copia-*.json
+copia*.json
 
 # --- Secretos, claves y volcados ---
 *.pem

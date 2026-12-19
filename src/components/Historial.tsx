@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { generarRecibo } from '../lib/pdf'
-import { supabase } from '../lib/supabase'
+import { actualizarRecibo, eliminarRecibo } from '../lib/datos'
 import { MESES, type Perfil, type Recibo } from '../types'
 
 const eur = (n: number) => Number(n).toFixed(2).replace('.', ',') + ' €'
@@ -16,8 +16,8 @@ export default function Historial({ perfil, lista, onChange, filtro, mostrarQuit
     lista.some(x => x.id !== r.id && x.estado === 'emitido' && x.habitacion_id === r.habitacion_id && x.anio === r.anio && x.mes === r.mes)
 
   async function cambiar(r: Recibo, cambios: { estado?: 'emitido' | 'anulado'; oculto?: boolean }, ok: string) {
-    const { error } = await supabase.from('recibos').update(cambios).eq('id', r.id)
-    if (error) setMsg(error.code === '23505' ? `No se puede desanular el ${r.numero}: ya hay otro recibo emitido de esa habitación y mes.` : error.message)
+    const { error } = await actualizarRecibo(r.id, cambios)
+    if (error) setMsg(error.code === 'duplicado' ? `No se puede desanular el ${r.numero}: ya hay otro recibo emitido de esa habitación y mes.` : error.message)
     else { setMsg(ok); onChange() }
   }
   function descargar(r: Recibo) {
@@ -33,12 +33,9 @@ export default function Historial({ perfil, lista, onChange, filtro, mostrarQuit
   const quitar = (r: Recibo) => confirm(`¿Quitar el recibo anulado ${r.numero} de la lista? Podrás verlo con «Mostrar quitados».`)
     && cambiar(r, { oculto: true }, `Recibo ${r.numero} quitado de la lista.`)
   async function borrar(r: Recibo) {
-    const { error } = await supabase.from('recibos').delete().eq('id', r.id)
-    if (error) {
-      setMsg(error.code === '42501'
-        ? 'No se pudo eliminar definitivamente: ejecuta supabase/007_borrados.sql en Supabase.'
-        : 'No se pudo eliminar definitivamente: ' + error.message)
-    } else { setMsg(`Recibo ${r.numero} eliminado definitivamente.`); onChange() }
+    const { error } = await eliminarRecibo(r.id)
+    if (error) setMsg('No se pudo eliminar definitivamente: ' + error.message)
+    else { setMsg(`Recibo ${r.numero} eliminado definitivamente.`); onChange() }
   }
   const eliminar = (r: Recibo) => confirm(`¿Eliminar definitivamente el recibo ${r.numero} (Hab. ${r.hab_numero}, ${MESES[r.mes]} ${r.anio})? Esta acción no se puede deshacer.`)
     && borrar(r)

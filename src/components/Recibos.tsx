@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { generarRecibo } from '../lib/pdf'
-import { supabase } from '../lib/supabase'
+import { emitirRecibo, guardarPago } from '../lib/datos'
 import { MESES, type Habitacion, type Perfil } from '../types'
 
 export default function Recibos({ perfil, lista, propiedadId, onEmitido }:
@@ -16,17 +16,20 @@ export default function Recibos({ perfil, lista, propiedadId, onEmitido }:
     if (!h || !h.id || !fecha || mes === '' || anio === '' || busy) return
     setBusy(true); setMsg('')
     const datos = { fecha, mes, anio, renta: Number(renta), suministros: sumi === '' ? 0 : Number(sumi) }
-    const { data, error } = await supabase.from('recibos').insert({
-      habitacion_id: h.id, propiedad_id: h.propiedad_id ?? propiedadId, anio, mes, fecha_pago: fecha, hab_numero: h.numero, concepto: h.concepto,
+    const propiedad_id = h.propiedad_id ?? propiedadId
+    const { data, error } = await emitirRecibo({
+      habitacion_id: h.id, propiedad_id, anio, mes, fecha_pago: fecha, hab_numero: h.numero, concepto: h.concepto,
       renta: datos.renta, suministros: datos.suministros, inq_nombre: h.inq_nombre, inq_dni: h.inq_dni,
-      inq_direccion: h.inq_direccion, inq_telefono: h.inq_telefono }).select('numero').single()
-    if (error) {
-      setMsg(error.code === '23505' ? 'Ya hay un recibo emitido de esta habitación para ese mes. Si te equivocaste, anúlalo en «Historial» y vuelve a emitirlo.' : 'No se pudo guardar el recibo: ' + error.message)
+      inq_direccion: h.inq_direccion, inq_telefono: h.inq_telefono })
+    if (error || !data) {
+      setMsg(error?.code === 'duplicado'
+        ? 'Ya hay un recibo emitido de esta habitación para ese mes. Si te equivocaste, anúlalo en «Historial» y vuelve a emitirlo.'
+        : 'No se pudo guardar el recibo: ' + (error?.message ?? 'error desconocido'))
     } else {
       // Al emitir el recibo se marca el mes como pagado en la cuadrícula (puede desmarcarse después).
-      const { error: ePago } = await supabase.from('pagos_habitacion').upsert({
-        propiedad_id: h.propiedad_id ?? propiedadId, habitacion_id: h.id, anio, mes, pagado: true, fecha_pago: fecha,
-      }, { onConflict: 'habitacion_id,anio,mes' })
+      const { error: ePago } = await guardarPago({
+        propiedad_id, habitacion_id: h.id, anio, mes, pagado: true, fecha_pago: fecha,
+      })
       const aviso = ePago ? ' No se pudo marcar el mes como pagado: ' + ePago.message : ''
       try { generarRecibo(perfil, h, { ...datos, numeroRecibo: data.numero }); setMsg(`Recibo ${data.numero} guardado y descargado.${aviso}`); onEmitido() }
       catch (e) { setMsg('Recibo guardado, pero falló el PDF: ' + (e as Error).message + '. Descárgalo desde «Historial».' + aviso); onEmitido() }

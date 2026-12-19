@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { generarResumenSuministros, resumenMensual } from '../lib/pdfSuministros'
-import { supabase } from '../lib/supabase'
+import { actualizarPropiedad, eliminarFactura, guardarFactura as guardarFacturaDb } from '../lib/datos'
 import {
   MESES, NOMBRE_SUMINISTRO,
   type FacturaSuministro, type Habitacion, type Perfil, type Propiedad, type TipoSuministro,
@@ -40,7 +40,7 @@ export default function Alg({ perfil, p, habs, facturas = [], onGuardado }:
   if (p.tipo !== 'casa') return <div className="card"><p>Agua, luz y gas solo está disponible para casas, no para garajes.</p></div>
 
   async function guardarCfg() {
-    const { error } = await supabase.from('propiedades').update(cfg).eq('id', p.id)
+    const { error } = await actualizarPropiedad(p.id, cfg)
     if (error) setMsg(error.message); else { setMsg('Configuración guardada.'); onGuardado() }
   }
 
@@ -58,11 +58,11 @@ export default function Alg({ perfil, p, habs, facturas = [], onGuardado }:
   async function guardarFactura() {
     if (!tipoActivo || importe === '' || busy) return
     setBusy(true); setMsg('')
-    const { error } = await supabase.from('facturas_suministros').upsert({
+    const { error } = await guardarFacturaDb({
       propiedad_id: p.id, tipo: tipoActivo, anio, mes, importe: Number(importe), proveedor: proveedor.trim(),
       periodo_desde: desde || null, periodo_hasta: hasta || null,
       fecha_notificacion: notif || null, fecha_cobro: cobro || null, nota: nota.trim(),
-    }, { onConflict: 'propiedad_id,tipo,anio,mes' })
+    })
     if (error) setMsg('No se pudo guardar la factura: ' + error.message)
     else {
       setMsg(`Factura de ${NOMBRE_SUMINISTRO[tipoActivo].toLowerCase()} de ${MESES[mes]} ${anio} guardada.`)
@@ -73,7 +73,7 @@ export default function Alg({ perfil, p, habs, facturas = [], onGuardado }:
 
   async function borrar(f: FacturaSuministro) {
     if (!f.id || !confirm(`¿Eliminar la factura de ${NOMBRE_SUMINISTRO[f.tipo].toLowerCase()} de ${MESES[f.mes]} ${f.anio}?`)) return
-    const { error } = await supabase.from('facturas_suministros').delete().eq('id', f.id)
+    const { error } = await eliminarFactura(f.id)
     if (error) setMsg(error.message); else { setMsg('Factura eliminada.'); onGuardado() }
   }
 
