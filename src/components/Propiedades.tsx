@@ -19,6 +19,11 @@ export default function Propiedades({ lista, onAbrir, onCreada, onEjemplo }:
         <button key={p.id} className="opt" onClick={() => onAbrir(p.id, p.tipo)}>
           <b>{p.tipo === 'casa' ? '🏠' : '🚗'} {p.nombre}</b>
           <span className="mu">{p.tipo === 'casa' ? 'Casa' : 'Garaje'}{p.calle ? ' · ' + p.calle : ''}{p.ciudad ? ', ' + p.ciudad : ''}</span>
+          {p.tipo === 'garaje' && (p.inq_nombre || p.precio_mensual) && <span className="mu">
+            {p.inq_nombre ? `Inquilino/a: ${p.inq_nombre}` : 'Sin inquilino/a'}
+            {p.precio_mensual ? ` · ${Number(p.precio_mensual).toFixed(2).replace('.', ',')} €/mes` : ''}
+            {p.ipc ? ` · IPC ${Number(p.ipc).toFixed(2).replace('.', ',')} %` : ''}
+          </span>}
         </button>))}
     </div>
   )

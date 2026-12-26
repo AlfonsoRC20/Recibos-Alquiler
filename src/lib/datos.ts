@@ -2,10 +2,13 @@
 // Mantiene las mismas reglas que tenía la base de datos anterior: numeración
 // correlativa de recibos, un solo recibo emitido por habitación y mes,
 // borrado en cascada de propiedades, etc.
-import type {
-  FacturaSuministro, Habitacion, PagoHabitacion, Perfil, Propiedad, Recibo, ReciboGaraje,
+import {
+  NOMBRE_GASTO, TIPOS_GASTO, TIPOS_SUMINISTRO,
+  type Contrato, type FacturaSuministro, type Gasto, type Habitacion, type PagoHabitacion, type Perfil,
+  type Propiedad, type Recibo, type ReciboGaraje, type RepartoSuministros, type TipoGasto, type TipoSuministro,
 } from '../types'
 import { ErrorDatos, enTx, pedir, type Almacen } from './db'
+import { totalGaraje } from './garaje'
 
 export type Resultado<T = null> = { data: T | null; error: ErrorDatos | null }
 
@@ -27,6 +30,14 @@ async function escribir<T>(fn: () => Promise<T>): Promise<Resultado<T>> {
 async function todos<T>(tx: IDBTransaction, almacen: Almacen): Promise<T[]> {
   return (await pedir(tx.objectStore(almacen).getAll())) as T[]
 }
+
+const numeroNoNegativo = (v: unknown, mensaje: string): number => {
+  const n = Number(v ?? 0)
+  if (!Number.isFinite(n) || n < 0) throw new ErrorDatos(mensaje)
+  return n
+}
+
+const textoRecortado = (v: unknown): string => String(v ?? '').trim()
 
 // ---------------------------------------------------------------------------
 // Perfil del arrendador/a
@@ -61,9 +72,13 @@ export async function guardarPerfil(p: Perfil): Promise<Resultado> {
 // Propiedades
 // ---------------------------------------------------------------------------
 const CAMPOS_TEXTO_PROPIEDAD = ['nombre', 'calle', 'codigo_postal', 'ciudad', 'provincia'] as const
-const CAMPOS_SUMINISTROS_PROPIEDAD = ['gestiona_agua', 'gestiona_luz', 'gestiona_gas'] as const
+const CAMPOS_SUMINISTROS_CASA = ['gestiona_agua', 'gestiona_luz', 'gestiona_gas', 'gestiona_internet'] as const
+const CAMPOS_INQUILINO_GARAJE = ['inq_nombre', 'inq_dni', 'inq_direccion', 'inq_telefono'] as const
+const CAMPOS_NUMERO_GARAJE = ['precio_mensual', 'ipc', 'deuda_inicial'] as const
 
-export type DatosPropiedad = Pick<Propiedad, 'tipo' | 'nombre' | 'calle' | 'codigo_postal' | 'ciudad' | 'provincia'>
+export type DatosPropiedad = Pick<Propiedad, 'tipo' | 'nombre' | 'calle' | 'codigo_postal' | 'ciudad' | 'provincia'> & Partial<Pick<Propiedad,
+  'gestiona_agua' | 'gestiona_luz' | 'gestiona_gas' | 'gestiona_internet' | 'gestiona_comunidad' | 'reparto_suministros' |
+  'inq_nombre' | 'inq_dni' | 'inq_direccion' | 'inq_telefono' | 'precio_mensual' | 'ipc' | 'deuda_inicial'>>
 
 export async function listarPropiedades(): Promise<Propiedad[]> {
   return enTx(['propiedades'], 'readonly', async tx => {
@@ -76,11 +91,20 @@ export async function crearPropiedad(d: DatosPropiedad): Promise<Resultado<strin
   return escribir(async () => {
     if (d.tipo !== 'casa' && d.tipo !== 'garaje') throw new ErrorDatos('Elige si es una casa o un garaje.')
     if (!String(d.nombre ?? '').trim()) throw new ErrorDatos('El nombre de la propiedad es obligatorio.')
+    const esCasa = d.tipo === 'casa'
     const p: Propiedad = {
-      id: nuevoId(), tipo: d.tipo, nombre: String(d.nombre).trim(), calle: String(d.calle ?? '').trim(),
-      codigo_postal: String(d.codigo_postal ?? '').trim(), ciudad: String(d.ciudad ?? '').trim(),
-      provincia: String(d.provincia ?? '').trim(),
-      gestiona_agua: false, gestiona_luz: false, gestiona_gas: false, created_at: ahora(),
+      id: nuevoId(), tipo: d.tipo, nombre: textoRecortado(d.nombre), calle: textoRecortado(d.calle),
+      codigo_postal: textoRecortado(d.codigo_postal), ciudad: textoRecortado(d.ciudad), provincia: textoRecortado(d.provincia),
+      gestiona_agua: esCasa && Boolean(d.gestiona_agua), gestiona_luz: esCasa && Boolean(d.gestiona_luz),
+      gestiona_gas: esCasa && Boolean(d.gestiona_gas), gestiona_internet: esCasa && Boolean(d.gestiona_internet),
+      gestiona_comunidad: Boolean(d.gestiona_comunidad),
+      reparto_suministros: d.reparto_suministros === 'unico' ? 'unico' : 'habitaciones',
+      inq_nombre: textoRecortado(d.inq_nombre), inq_dni: textoRecortado(d.inq_dni),
+      inq_direccion: textoRecortado(d.inq_direccion), inq_telefono: textoRecortado(d.inq_telefono),
+      precio_mensual: numeroNoNegativo(d.precio_mensual, 'El precio mensual no es válido.'),
+      ipc: numeroNoNegativo(d.ipc, 'El IPC no es válido.'),
+      deuda_inicial: numeroNoNegativo(d.deuda_inicial, 'La deuda inicial no es válida.'),
+      created_at: ahora(),
     }
     await enTx(['propiedades'], 'readwrite', async tx => { await pedir(tx.objectStore('propiedades').add(p)) })
     return p.id
@@ -88,7 +112,9 @@ export async function crearPropiedad(d: DatosPropiedad): Promise<Resultado<strin
 }
 
 export type CambiosPropiedad = Partial<Pick<Propiedad,
-  'nombre' | 'calle' | 'codigo_postal' | 'ciudad' | 'provincia' | 'gestiona_agua' | 'gestiona_luz' | 'gestiona_gas'>>
+  'nombre' | 'calle' | 'codigo_postal' | 'ciudad' | 'provincia' |
+  'gestiona_agua' | 'gestiona_luz' | 'gestiona_gas' | 'gestiona_internet' | 'gestiona_comunidad' | 'reparto_suministros' |
+  'inq_nombre' | 'inq_dni' | 'inq_direccion' | 'inq_telefono' | 'precio_mensual' | 'ipc' | 'deuda_inicial'>>
 
 export async function actualizarPropiedad(id: string, cambios: CambiosPropiedad): Promise<Resultado> {
   return escribir(async () => {
@@ -102,14 +128,32 @@ export async function actualizarPropiedad(id: string, cambios: CambiosPropiedad)
         if (v !== undefined) (nuevo as unknown as Record<string, unknown>)[k] = String(v).trim()
       }
       if (!nuevo.nombre) throw new ErrorDatos('El nombre de la propiedad es obligatorio.')
+      // La comunidad se puede gestionar en cualquier propiedad (también en garajes).
+      if (cambios.gestiona_comunidad !== undefined) nuevo.gestiona_comunidad = Boolean(cambios.gestiona_comunidad)
       if (actual.tipo === 'casa') {
-        for (const k of CAMPOS_SUMINISTROS_PROPIEDAD) {
+        for (const k of CAMPOS_SUMINISTROS_CASA) {
           const v = cambios[k]
           if (v !== undefined) nuevo[k] = Boolean(v)
         }
+        if (cambios.reparto_suministros !== undefined) {
+          nuevo.reparto_suministros = cambios.reparto_suministros === 'unico' ? 'unico' : 'habitaciones'
+        }
       } else {
-        // Los suministros solo tienen sentido en una casa.
-        nuevo.gestiona_agua = false; nuevo.gestiona_luz = false; nuevo.gestiona_gas = false
+        // Los garajes no tienen agua, luz, gas ni internet: solo comunidad.
+        nuevo.gestiona_agua = false; nuevo.gestiona_luz = false; nuevo.gestiona_gas = false; nuevo.gestiona_internet = false
+        nuevo.reparto_suministros = 'habitaciones'
+        for (const k of CAMPOS_INQUILINO_GARAJE) {
+          const v = cambios[k]
+          if (v !== undefined) nuevo[k] = String(v).trim()
+        }
+        for (const k of CAMPOS_NUMERO_GARAJE) {
+          const v = cambios[k]
+          if (v !== undefined) {
+            const n = Number(v)
+            if (!Number.isFinite(n) || n < 0) throw new ErrorDatos('Los importes de la plaza no son válidos.')
+            nuevo[k] = n
+          }
+        }
       }
       await pedir(s.put(nuevo))
     })
@@ -119,7 +163,7 @@ export async function actualizarPropiedad(id: string, cambios: CambiosPropiedad)
 
 export async function eliminarPropiedad(id: string): Promise<Resultado> {
   return escribir(async () => {
-    await enTx(['propiedades', 'habitaciones', 'recibos', 'pagos_habitacion', 'recibos_garaje', 'facturas_suministros'], 'readwrite', async tx => {
+    await enTx(['propiedades', 'habitaciones', 'recibos', 'pagos_habitacion', 'recibos_garaje', 'facturas_suministros', 'contratos', 'gastos'], 'readwrite', async tx => {
       const sP = tx.objectStore('propiedades')
       if (!(await pedir(sP.get(id)))) throw new ErrorDatos('No se encontró la propiedad.', 'no-encontrado')
       // Todo lo que cuelga de la propiedad se borra con ella.
@@ -134,6 +178,8 @@ export async function eliminarPropiedad(id: string): Promise<Resultado> {
       await borrar('recibos', r => r.propiedad_id === id || (!!r.habitacion_id && idsHabs.has(r.habitacion_id)))
       await borrar('recibos_garaje', r => r.propiedad_id === id)
       await borrar('facturas_suministros', r => r.propiedad_id === id)
+      await borrar('contratos', r => r.propiedad_id === id)
+      await borrar('gastos', r => r.propiedad_id === id)
       for (const h of habs) if (h.id) await pedir(tx.objectStore('habitaciones').delete(h.id))
       await pedir(sP.delete(id))
     })
@@ -322,6 +368,11 @@ export async function crearReciboGaraje(d: DatosReciboGaraje): Promise<Resultado
     if (!d.fecha_pago) throw new ErrorDatos('Indica la fecha de pago.')
     if (!Number.isInteger(d.anio) || !Number.isInteger(d.mes) || d.mes < 0 || d.mes > 11) throw new ErrorDatos('El mes o el año no son válidos.')
     if (!Number.isFinite(precio) || precio < 0 || !Number.isFinite(ipc) || ipc < 0) throw new ErrorDatos('El precio o el IPC no son válidos.')
+    const total = totalGaraje(precio, ipc)
+    const importe_pagado = d.importe_pagado === undefined || d.importe_pagado === null || Number.isNaN(Number(d.importe_pagado))
+      ? total
+      : Number(d.importe_pagado)
+    if (!Number.isFinite(importe_pagado) || importe_pagado < 0) throw new ErrorDatos('La cantidad ingresada no es válida.')
     return enTx(['recibos_garaje'], 'readwrite', async tx => {
       const s = tx.objectStore('recibos_garaje')
       const lista = await todos<ReciboGaraje>(tx, 'recibos_garaje')
@@ -329,11 +380,48 @@ export async function crearReciboGaraje(d: DatosReciboGaraje): Promise<Resultado
         throw new ErrorDatos('Ya hay un recibo de esta plaza para ese mes. Elimínalo antes de emitir otro.', 'duplicado')
       const r: ReciboGaraje = {
         id: nuevoId(), propiedad_id: d.propiedad_id, anio: d.anio, mes: d.mes, fecha_pago: d.fecha_pago,
-        precio, ipc, concepto: d.concepto || 'Alquiler de plaza de garaje', created_at: ahora(),
+        precio, ipc, concepto: d.concepto || 'Alquiler de plaza de garaje',
+        inq_nombre: String(d.inq_nombre ?? '').trim(), inq_dni: String(d.inq_dni ?? '').trim(),
+        inq_direccion: String(d.inq_direccion ?? '').trim(), inq_telefono: String(d.inq_telefono ?? '').trim(),
+        importe_pagado, created_at: ahora(),
       }
       await pedir(s.add(r))
       return r
     })
+  })
+}
+
+export type CambiosReciboGaraje = Partial<Pick<ReciboGaraje,
+  'fecha_pago' | 'precio' | 'ipc' | 'concepto' | 'importe_pagado' | 'inq_nombre' | 'inq_dni' | 'inq_direccion' | 'inq_telefono'>>
+
+/** Corrige un recibo de garaje o deshace su pago (por ejemplo, dejando importe_pagado a 0). */
+export async function actualizarReciboGaraje(id: string, cambios: CambiosReciboGaraje): Promise<Resultado> {
+  return escribir(async () => {
+    await enTx(['recibos_garaje'], 'readwrite', async tx => {
+      const s = tx.objectStore('recibos_garaje')
+      const actual = (await pedir(s.get(id))) as ReciboGaraje | undefined
+      if (!actual) throw new ErrorDatos('No se encontró el recibo.', 'no-encontrado')
+      const nuevo: ReciboGaraje = { ...actual }
+      if (cambios.fecha_pago !== undefined) {
+        if (!cambios.fecha_pago) throw new ErrorDatos('Indica la fecha de pago.')
+        nuevo.fecha_pago = cambios.fecha_pago
+      }
+      if (cambios.concepto !== undefined) nuevo.concepto = cambios.concepto.trim() || 'Alquiler de plaza de garaje'
+      for (const k of ['precio', 'ipc', 'importe_pagado'] as const) {
+        const v = cambios[k]
+        if (v !== undefined) {
+          const n = Number(v)
+          if (!Number.isFinite(n) || n < 0) throw new ErrorDatos('Los importes del recibo no son válidos.')
+          nuevo[k] = n
+        }
+      }
+      for (const k of ['inq_nombre', 'inq_dni', 'inq_direccion', 'inq_telefono'] as const) {
+        const v = cambios[k]
+        if (v !== undefined) nuevo[k] = String(v ?? '').trim()
+      }
+      await pedir(s.put(nuevo))
+    })
+    return null
   })
 }
 
@@ -349,7 +437,7 @@ export async function eliminarReciboGaraje(id: string): Promise<Resultado> {
 }
 
 // ---------------------------------------------------------------------------
-// Facturas de suministros (agua, luz y gas)
+// Facturas de suministros (agua, luz, gas, internet y comunidad)
 // ---------------------------------------------------------------------------
 export type DatosFactura = Omit<FacturaSuministro, 'id' | 'created_at'>
 
@@ -362,20 +450,70 @@ export async function listarFacturas(propiedadId: string): Promise<FacturaSumini
 export async function guardarFactura(d: DatosFactura): Promise<Resultado> {
   return escribir(async () => {
     const importe = Number(d.importe)
-    if (d.tipo !== 'agua' && d.tipo !== 'luz' && d.tipo !== 'gas') throw new ErrorDatos('Suministro no válido.')
+    if (!TIPOS_SUMINISTRO.includes(d.tipo)) throw new ErrorDatos('Suministro no válido.')
     if (!Number.isFinite(importe) || importe < 0) throw new ErrorDatos('El importe de la factura no es válido.')
     if (!Number.isInteger(d.anio) || !Number.isInteger(d.mes) || d.mes < 0 || d.mes > 11) throw new ErrorDatos('El mes o el año de la factura no son válidos.')
     await enTx(['facturas_suministros'], 'readwrite', async tx => {
       const s = tx.objectStore('facturas_suministros')
       const existente = (await todos<FacturaSuministro>(tx, 'facturas_suministros'))
         .find(f => f.propiedad_id === d.propiedad_id && f.tipo === d.tipo && f.anio === d.anio && f.mes === d.mes)
+      // Si al actualizar no se indica un campo opcional, se conserva lo que ya había.
+      const fechaDe = (v: string | null | undefined, actual: string | null | undefined) =>
+        v === undefined ? (actual || null) : (v || null)
+      const importeCobrado = d.importe_cobrado === undefined
+        ? (existente?.importe_cobrado ?? null)
+        : d.importe_cobrado === null || Number.isNaN(Number(d.importe_cobrado)) ? null : Number(d.importe_cobrado)
+      if (importeCobrado !== null && (!Number.isFinite(importeCobrado) || importeCobrado < 0)) throw new ErrorDatos('El importe cobrado al inquilino no es válido.')
+      const fechaCargo = d.fecha_cargo !== undefined
+        ? (d.fecha_cargo || null)
+        : d.fecha_cobro !== undefined ? (d.fecha_cobro || null) : (existente?.fecha_cargo ?? existente?.fecha_cobro ?? null)
       const registro: FacturaSuministro = {
         id: existente?.id ?? nuevoId(), created_at: existente?.created_at ?? ahora(),
         propiedad_id: d.propiedad_id, tipo: d.tipo, proveedor: d.proveedor ?? '', anio: d.anio, mes: d.mes, importe,
-        periodo_desde: d.periodo_desde ?? null, periodo_hasta: d.periodo_hasta ?? null,
-        fecha_notificacion: d.fecha_notificacion ?? null, fecha_cobro: d.fecha_cobro ?? null, nota: d.nota ?? '',
+        fecha_cargo: fechaCargo, fecha_cobro: fechaCargo,
+        fecha_notificacion: fechaDe(d.fecha_notificacion, existente?.fecha_notificacion),
+        fecha_pago: fechaDe(d.fecha_pago, existente?.fecha_pago),
+        importe_cobrado: importeCobrado,
+        periodo_desde: d.periodo_desde ?? existente?.periodo_desde ?? null,
+        periodo_hasta: d.periodo_hasta ?? existente?.periodo_hasta ?? null,
+        nota: d.nota ?? existente?.nota ?? '',
       }
       await pedir(s.put(registro))
+    })
+    return null
+  })
+}
+
+export type CambiosFactura = Partial<Pick<FacturaSuministro,
+  'proveedor' | 'importe' | 'fecha_cargo' | 'fecha_notificacion' | 'fecha_pago' | 'importe_cobrado' | 'nota'>>
+
+/** Cambios rápidos sobre una factura existente (por ejemplo, marcar el pago del inquilino). */
+export async function actualizarFactura(id: string, cambios: CambiosFactura): Promise<Resultado> {
+  return escribir(async () => {
+    await enTx(['facturas_suministros'], 'readwrite', async tx => {
+      const s = tx.objectStore('facturas_suministros')
+      const actual = (await pedir(s.get(id))) as FacturaSuministro | undefined
+      if (!actual) throw new ErrorDatos('No se encontró la factura.', 'no-encontrado')
+      const nuevo: FacturaSuministro = { ...actual }
+      if (cambios.proveedor !== undefined) nuevo.proveedor = String(cambios.proveedor).trim()
+      if (cambios.importe !== undefined) {
+        const n = Number(cambios.importe)
+        if (!Number.isFinite(n) || n < 0) throw new ErrorDatos('El importe de la factura no es válido.')
+        nuevo.importe = n
+      }
+      if (cambios.fecha_cargo !== undefined) { nuevo.fecha_cargo = cambios.fecha_cargo || null; nuevo.fecha_cobro = nuevo.fecha_cargo }
+      if (cambios.fecha_notificacion !== undefined) nuevo.fecha_notificacion = cambios.fecha_notificacion || null
+      if (cambios.fecha_pago !== undefined) nuevo.fecha_pago = cambios.fecha_pago || null
+      if (cambios.importe_cobrado !== undefined) {
+        if (cambios.importe_cobrado === null) nuevo.importe_cobrado = null
+        else {
+          const n = Number(cambios.importe_cobrado)
+          if (!Number.isFinite(n) || n < 0) throw new ErrorDatos('El importe cobrado al inquilino no es válido.')
+          nuevo.importe_cobrado = n
+        }
+      }
+      if (cambios.nota !== undefined) nuevo.nota = cambios.nota
+      await pedir(s.put(nuevo))
     })
     return null
   })
@@ -393,6 +531,107 @@ export async function eliminarFactura(id: string): Promise<Resultado> {
 }
 
 // ---------------------------------------------------------------------------
+// Contratos guardados (historial)
+// ---------------------------------------------------------------------------
+export async function listarContratos(propiedadId: string): Promise<Contrato[]> {
+  return enTx(['contratos'], 'readonly', async tx =>
+    (await todos<Contrato>(tx, 'contratos')).filter(c => c.propiedad_id === propiedadId)
+      .sort((a, b) => b.fecha_contrato.localeCompare(a.fecha_contrato) || (b.created_at ?? '').localeCompare(a.created_at ?? '')))
+}
+
+export type DatosContrato = Omit<Contrato, 'id' | 'created_at' | 'inquilino_dni'> & { inquilino_dni?: string }
+
+export async function guardarContrato(d: DatosContrato & { id?: string }): Promise<Resultado<string>> {
+  return escribir(async () => {
+    if (!d.propiedad_id) throw new ErrorDatos('El contrato debe pertenecer a una propiedad.')
+    if (d.tipo !== 'habitacion' && d.tipo !== 'garaje') throw new ErrorDatos('Tipo de contrato no válido.')
+    if (!d.fecha_contrato || !d.inicio || !d.fin) throw new ErrorDatos('Indica las fechas del contrato.')
+    if (!String(d.inquilino_nombre ?? '').trim()) throw new ErrorDatos('Indica el nombre del inquilino o inquilina.')
+    const renta = Number(d.renta)
+    if (!Number.isFinite(renta) || renta < 0) throw new ErrorDatos('La renta del contrato no es válida.')
+    return enTx(['contratos'], 'readwrite', async tx => {
+      const s = tx.objectStore('contratos')
+      const existente = d.id ? (await pedir(s.get(d.id))) as Contrato | undefined : undefined
+      if (d.id && !existente) throw new ErrorDatos('No se encontró el contrato.', 'no-encontrado')
+      const id = d.id ?? nuevoId()
+      const registro: Contrato = {
+        id, propiedad_id: d.propiedad_id, tipo: d.tipo, habitacion_id: d.habitacion_id ?? null,
+        fecha_contrato: d.fecha_contrato, inicio: d.inicio, fin: d.fin,
+        inquilino_nombre: String(d.inquilino_nombre).trim(), inquilino_dni: String(d.inquilino_dni ?? '').trim(),
+        inquilino_direccion: String(d.inquilino_direccion ?? '').trim(), inquilino_telefono: String(d.inquilino_telefono ?? '').trim(),
+        renta, suministros: Number(d.suministros ?? 0), fianza: Number(d.fianza ?? 0),
+        datos: d.datos ?? {}, created_at: existente?.created_at ?? ahora(),
+      }
+      await pedir(s.put(registro))
+      return id
+    })
+  })
+}
+
+export async function eliminarContrato(id: string): Promise<Resultado> {
+  return escribir(async () => {
+    await enTx(['contratos'], 'readwrite', async tx => {
+      const s = tx.objectStore('contratos')
+      if (!(await pedir(s.get(id)))) throw new ErrorDatos('No se encontró el contrato.', 'no-encontrado')
+      await pedir(s.delete(id))
+    })
+    return null
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Gastos (para el rendimiento de cada propiedad)
+// ---------------------------------------------------------------------------
+export async function listarGastos(propiedadId: string): Promise<Gasto[]> {
+  return enTx(['gastos'], 'readonly', async tx =>
+    (await todos<Gasto>(tx, 'gastos')).filter(g => g.propiedad_id === propiedadId)
+      .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.created_at ?? '').localeCompare(a.created_at ?? '')))
+}
+
+export type DatosGasto = Omit<Gasto, 'id' | 'created_at' | 'anio' | 'mes' | 'concepto'> & {
+  id?: string; anio?: number; mes?: number; concepto?: string
+}
+
+export async function guardarGasto(d: DatosGasto): Promise<Resultado<string>> {
+  return escribir(async () => {
+    if (!d.propiedad_id) throw new ErrorDatos('El gasto debe pertenecer a una propiedad.')
+    if (!TIPOS_GASTO.includes(d.tipo as TipoGasto)) throw new ErrorDatos('Tipo de gasto no válido.')
+    const importe = Number(d.importe)
+    if (!Number.isFinite(importe) || importe < 0) throw new ErrorDatos('El importe del gasto no es válido.')
+    const fecha = String(d.fecha ?? '').trim()
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha)
+    if (!m) throw new ErrorDatos('Indica una fecha válida para el gasto.')
+    const anio = d.anio ?? Number(m[1])
+    const mes = d.mes ?? Number(m[2]) - 1
+    if (!Number.isInteger(anio) || anio < 1900 || anio > 3000 || !Number.isInteger(mes) || mes < 0 || mes > 11)
+      throw new ErrorDatos('La fecha del gasto no es válida.')
+    return enTx(['gastos'], 'readwrite', async tx => {
+      const s = tx.objectStore('gastos')
+      const existente = d.id ? (await pedir(s.get(d.id))) as Gasto | undefined : undefined
+      if (d.id && !existente) throw new ErrorDatos('No se encontró el gasto.', 'no-encontrado')
+      const id = d.id ?? nuevoId()
+      const registro: Gasto = {
+        id, propiedad_id: d.propiedad_id, tipo: d.tipo, concepto: String(d.concepto ?? '').trim() || NOMBRE_GASTO[d.tipo],
+        importe, fecha, anio, mes, nota: String(d.nota ?? '').trim(), created_at: existente?.created_at ?? ahora(),
+      }
+      await pedir(s.put(registro))
+      return id
+    })
+  })
+}
+
+export async function eliminarGasto(id: string): Promise<Resultado> {
+  return escribir(async () => {
+    await enTx(['gastos'], 'readwrite', async tx => {
+      const s = tx.objectStore('gastos')
+      if (!(await pedir(s.get(id)))) throw new ErrorDatos('No se encontró el gasto.', 'no-encontrado')
+      await pedir(s.delete(id))
+    })
+    return null
+  })
+}
+
+// ---------------------------------------------------------------------------
 // Copias de seguridad y borrado completo
 // ---------------------------------------------------------------------------
 export type DatosApp = {
@@ -403,10 +642,13 @@ export type DatosApp = {
   pagos_habitacion: PagoHabitacion[]
   recibos_garaje: ReciboGaraje[]
   facturas_suministros: FacturaSuministro[]
+  contratos: Contrato[]
+  gastos: Gasto[]
 }
 
 export const ALMACENES_DATOS: Almacen[] = [
   'perfil', 'propiedades', 'habitaciones', 'recibos', 'pagos_habitacion', 'recibos_garaje', 'facturas_suministros',
+  'contratos', 'gastos',
 ]
 
 /** Devuelve una copia completa de todos los datos (sin el PIN ni ajustes del dispositivo). */
@@ -424,6 +666,8 @@ export async function volcarDatos(): Promise<DatosApp> {
       pagos_habitacion: await todos<PagoHabitacion>(tx, 'pagos_habitacion'),
       recibos_garaje: await todos<ReciboGaraje>(tx, 'recibos_garaje'),
       facturas_suministros: await todos<FacturaSuministro>(tx, 'facturas_suministros'),
+      contratos: await todos<Contrato>(tx, 'contratos'),
+      gastos: await todos<Gasto>(tx, 'gastos'),
     }
   })
 }
@@ -438,9 +682,10 @@ export async function reemplazarDatos(datos: DatosApp): Promise<void> {
       telefono: perfil.telefono ?? '', iban: perfil.iban ?? '', banco: perfil.banco ?? '',
     }))
     const listas: [Almacen, { id?: string }[]][] = [
-      ['propiedades', datos.propiedades], ['habitaciones', datos.habitaciones], ['recibos', datos.recibos],
-      ['pagos_habitacion', datos.pagos_habitacion], ['recibos_garaje', datos.recibos_garaje],
-      ['facturas_suministros', datos.facturas_suministros],
+      ['propiedades', datos.propiedades ?? []], ['habitaciones', datos.habitaciones ?? []], ['recibos', datos.recibos ?? []],
+      ['pagos_habitacion', datos.pagos_habitacion ?? []], ['recibos_garaje', datos.recibos_garaje ?? []],
+      ['facturas_suministros', datos.facturas_suministros ?? []], ['contratos', datos.contratos ?? []],
+      ['gastos', datos.gastos ?? []],
     ]
     for (const [almacen, lista] of listas) {
       const s = tx.objectStore(almacen)
@@ -465,5 +710,6 @@ export async function hayDatos(): Promise<boolean> {
   const d = await volcarDatos()
   return d.propiedades.length > 0 || d.habitaciones.length > 0 || d.recibos.length > 0
     || d.pagos_habitacion.length > 0 || d.recibos_garaje.length > 0 || d.facturas_suministros.length > 0
+    || d.contratos.length > 0 || d.gastos.length > 0
     || Object.values(d.perfil).some(v => String(v ?? '').trim() !== '')
 }

@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análisis funcional · Recibos de alquiler</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#ffffff; --tx:#1b2433; --mu:#5d6b82; --ac:#2f5fa7; --ac2:#e8f0fb;
+    --bd:#d5dce8; --ok:#2e7d32; --warn:#b45309; --err:#c0392b; --radio:12px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#141922; --card:#1d2431; --tx:#e8edf5; --mu:#93a1b8; --ac:#6b9be0; --ac2:#24324a; --bd:#2f3a4d; }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1020px;margin:0 auto;padding:28px 20px 60px}
+  header.hero{background:linear-gradient(135deg,#2f5fa7,#1f3f73);color:#fff;border-radius:16px;padding:28px 28px 22px;margin-bottom:22px}
+  header.hero h1{margin:0 0 6px;font-size:1.9rem;line-height:1.2}
+  header.hero p{margin:4px 0;opacity:.92}
+  header.hero .meta{font-size:.9rem;opacity:.8;margin-top:12px}
+  header.hero .acciones{margin-top:14px}
+  header.hero button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+  header.hero button:hover{background:rgba(255,255,255,.25)}
+  nav.toc{background:var(--card);border:1px solid var(--bd);border-radius:var(--radio);padding:20px 24px;margin-bottom:22px}
+  nav.toc h2{margin:0 0 10px;font-size:1.15rem;color:var(--ac)}
+  nav.toc ol{margin:0;padding-left:1.25rem}
+  nav.toc li{margin:4px 0}
+  nav.toc ol ol{margin:2px 0 6px;font-size:.94rem}
+  nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+  nav.toc a:hover{color:var(--ac);border-bottom-color:var(--ac)}
+  @media (min-width:760px){
+    nav.toc ol{columns:2;column-gap:36px}
+    nav.toc > ol > li{break-inside:avoid}
+  }
+  section{background:var(--card);border:1px solid var(--bd);border-radius:var(--radio);padding:22px 26px;margin:0 0 20px}
+  section h2{margin:0 0 14px;font-size:1.35rem;color:var(--ac);border-bottom:2px solid var(--ac2);padding-bottom:8px}
+  section h3{margin:22px 0 8px;font-size:1.08rem}
+  section h4{margin:16px 0 6px;font-size:1rem}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0 8px;padding-left:1.35rem}
+  li{margin:4px 0}
+  code{background:var(--ac2);color:var(--tx);padding:1px 5px;border-radius:4px;font-size:.92em}
+  .tabla-scroll{overflow-x:auto;margin:12px 0}
+  table{border-collapse:collapse;width:100%;font-size:.95rem}
+  th,td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}
+  thead th{background:var(--ac2);color:var(--tx)}
+  tbody tr:nth-child(even){background:color-mix(in srgb,var(--card) 82%,var(--bg))}
+  .nota{background:var(--ac2);border-left:4px solid var(--ac);border-radius:8px;padding:10px 14px;margin:12px 0}
+  .aviso{background:color-mix(in srgb,var(--warn) 12%,var(--card));border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0}
+  .pill{display:inline-block;background:var(--ac2);color:var(--ac);border-radius:999px;padding:1px 10px;font-size:.82rem;font-weight:600;margin-right:6px}
+  .volver{display:inline-block;margin-top:16px;font-size:.86rem;color:var(--mu);text-decoration:none}
+  .volver:hover{color:var(--ac)}
+  footer{color:var(--mu);font-size:.88rem;text-align:center;margin-top:26px}
+  @media print{
+    :root{--bg:#fff;--card:#fff;--tx:#111;--mu:#444;--ac:#1f3f73;--ac2:#eef3fa;--bd:#bbb}
+    body{background:#fff;font-size:11pt}
+    .wrap{max-width:none;padding:0}
+    header.hero{background:#1f3f73 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-radius:0}
+    header.hero .acciones{display:none}
+    nav.toc{break-after:page;border:none}
+    section{border:none;padding:0;margin:0 0 22px;break-inside:auto}
+    section h2{break-after:avoid}
+    h3,h4{break-after:avoid}
+    table{font-size:9.5pt}
+    tr{break-inside:avoid}
+    .volver{display:none}
+    a{color:inherit;text-decoration:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>Recibos de alquiler</h1>
+  <p>Análisis funcional completo de la aplicación: funcionalidades, reglas de negocio y límites.</p>
+  <p class="meta">Documento actualizado el 26 de diciembre de 2026 · Uso personal · Datos 100 % locales</p>
+  <div class="acciones"><button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button></div>
+</header>
+
+<nav class="toc" aria-label="Índice">
+  <h2>Índice</h2>
+  <ol>
+    <li><a href="#s1">Qué es la aplicación</a></li>
+    <li><a href="#s2">Principios de funcionamiento</a>
+      <ol>
+        <li><a href="#s2-1">Datos solo en el dispositivo</a></li>
+        <li><a href="#s2-2">Sin sincronización automática</a></li>
+        <li><a href="#s2-3">App instalable y sin conexión</a></li>
+        <li><a href="#s2-4">Idioma y moneda</a></li>
+      </ol>
+    </li>
+    <li><a href="#s3">Mapa de pantallas</a></li>
+    <li><a href="#s4">Mis datos</a>
+      <ol>
+        <li><a href="#s4-1">Perfil del arrendador/a</a></li>
+        <li><a href="#s4-2">Copias de seguridad</a></li>
+        <li><a href="#s4-3">PIN de apertura</a></li>
+        <li><a href="#s4-4">Borrar todos los datos</a></li>
+        <li><a href="#s4-5">Información de privacidad</a></li>
+      </ol>
+    </li>
+    <li><a href="#s5">Propiedades</a>
+      <ol>
+        <li><a href="#s5-1">Crear propiedad</a></li>
+        <li><a href="#s5-2">Lista de propiedades</a></li>
+        <li><a href="#s5-3">Menú de una propiedad</a></li>
+        <li><a href="#s5-4">Editar propiedad</a></li>
+        <li><a href="#s5-5">Eliminar propiedad</a></li>
+      </ol>
+    </li>
+    <li><a href="#s6">Habitaciones</a>
+      <ol>
+        <li><a href="#s6-1">Datos de una habitación</a></li>
+        <li><a href="#s6-2">Reglas</a></li>
+        <li><a href="#s6-3">Borrar una habitación</a></li>
+        <li><a href="#s6-4">Relación con los recibos</a></li>
+      </ol>
+    </li>
+    <li><a href="#s7">Pagos y suministros (casas)</a>
+      <ol>
+        <li><a href="#s7-1">Emitir un recibo de alquiler</a></li>
+        <li><a href="#s7-2">Numeración de recibos</a></li>
+        <li><a href="#s7-3">PDF del recibo de habitación</a></li>
+        <li><a href="#s7-4">Cuadrícula de pagos y tabla del piso</a></li>
+        <li><a href="#s7-5">Pestaña Suministros</a></li>
+        <li><a href="#s7-6">Historial de recibos</a></li>
+        <li><a href="#s7-7">Reglas de negocio de los recibos</a></li>
+      </ol>
+    </li>
+    <li><a href="#s8">Contrato de arrendamiento</a>
+      <ol>
+        <li><a href="#s8-1">Pestañas</a></li>
+        <li><a href="#s8-2">Datos del contrato (casa)</a></li>
+        <li><a href="#s8-3">Contrato de plaza de garaje</a></li>
+        <li><a href="#s8-4">Datos obligatorios</a></li>
+        <li><a href="#s8-5">Cálculos y avisos</a></li>
+        <li><a href="#s8-6">Contenido del PDF (casa)</a></li>
+        <li><a href="#s8-7">Inventario</a></li>
+        <li><a href="#s8-8">Contratos guardados (historial)</a></li>
+        <li><a href="#s8-9">Numeración de páginas y nombre del archivo</a></li>
+        <li><a href="#s8-10">Limitaciones del contrato</a></li>
+      </ol>
+    </li>
+    <li><a href="#s9">Suministros: agua, luz, gas, internet y comunidad</a>
+      <ol>
+        <li><a href="#s9-1">Configuración</a></li>
+        <li><a href="#s9-2">Facturas y estados (Debe / Pagado)</a></li>
+        <li><a href="#s9-3">Reparto: por habitaciones o inquilino único</a></li>
+        <li><a href="#s9-4">Resumen mensual y anual</a></li>
+        <li><a href="#s9-5">PDF del resumen mensual</a></li>
+        <li><a href="#s9-6">Reglas de negocio de suministros</a></li>
+      </ol>
+    </li>
+    <li><a href="#s10">Plaza de garaje</a>
+      <ol>
+        <li><a href="#s10-1">Acceso y ficha de la plaza</a></li>
+        <li><a href="#s10-2">Emitir recibo</a></li>
+        <li><a href="#s10-3">Tabla de pagos del garaje</a></li>
+        <li><a href="#s10-4">Recibos emitidos</a></li>
+        <li><a href="#s10-5">PDF del recibo de garaje</a></li>
+        <li><a href="#s10-6">Reglas de negocio del garaje</a></li>
+      </ol>
+    </li>
+    <li><a href="#s18">Rendimiento (ingresos − gastos)</a>
+      <ol>
+        <li><a href="#s18-1">Ingresos</a></li>
+        <li><a href="#s18-2">Gastos</a></li>
+        <li><a href="#s18-3">Pantalla</a></li>
+        <li><a href="#s18-4">Reglas de negocio del rendimiento</a></li>
+      </ol>
+    </li>
+    <li><a href="#s11">Datos de ejemplo</a></li>
+    <li><a href="#s12">Migración desde la versión anterior con Supabase</a></li>
+    <li><a href="#s13">Reglas de negocio transversales</a></li>
+    <li><a href="#s14">Validaciones por formulario</a></li>
+    <li><a href="#s15">Flujos de uso típicos</a>
+      <ol>
+        <li><a href="#s15-1">Puesta en marcha</a></li>
+        <li><a href="#s15-2">Alta de una casa y sus habitaciones</a></li>
+        <li><a href="#s15-3">Emitir el recibo mensual</a></li>
+        <li><a href="#s15-4">Corregir un recibo</a></li>
+        <li><a href="#s15-5">Controlar los pagos del piso</a></li>
+        <li><a href="#s15-6">Generar y guardar un contrato</a></li>
+        <li><a href="#s15-7">Registrar suministros y su cobro</a></li>
+        <li><a href="#s15-8">Emitir un recibo de garaje y controlar su tabla de pagos</a></li>
+        <li><a href="#s15-9">Apuntar gastos y ver el rendimiento</a></li>
+        <li><a href="#s15-10">Copia y cambio de dispositivo</a></li>
+        <li><a href="#s15-11">Compartir datos con otra persona</a></li>
+      </ol>
+    </li>
+    <li><a href="#s16">Lo que la app no hace</a></li>
+    <li><a href="#s17">Resumen en una frase</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="s1">
+  <h2>1. Qué es la aplicación</h2>
+  <p>Es una aplicación web para que <strong>una persona arrendadora</strong> gestione sus alquileres:</p>
+  <ul>
+    <li>Varias propiedades, que pueden ser <strong>casas/viviendas</strong> o <strong>plazas de garaje</strong>.</li>
+    <li>Habitaciones alquiladas dentro de una casa, con sus inquilinos.</li>
+    <li>Emisión de <strong>recibos de alquiler en PDF</strong> y control de <strong>pagos mensuales</strong> por habitación, con una tabla de pagos del piso (solo lectura).</li>
+    <li><strong>Historial</strong> de recibos, con anulación y recuperación.</li>
+    <li><strong>Contratos de arrendamiento en PDF</strong> para habitación y para plaza de garaje, con <strong>historial de contratos guardados</strong> (instantáneas).</li>
+    <li><strong>Suministros:</strong> facturas reales de <strong>agua, luz, gas, internet y comunidad</strong> (la comunidad también en garajes), con seguimiento de cargo, notificación al inquilino, pago del inquilino y estado <strong>«Debe» / «Pagado»</strong>, y comparación mensual con lo que se repercute o se recibe.</li>
+    <li><strong>Plazas de garaje:</strong> ficha con inquilino/a (nombre, DNI/NIE, dirección y teléfono), precio mensual, IPC y deuda inicial; <strong>recibos con pago total o parcial</strong> y una <strong>tabla de pagos</strong> con IPC, deuda arrastrada y navegación por años.</li>
+    <li><strong>Rendimiento</strong> por propiedad y año: ingresos (alquiler, suministros cobrados y garajes) menos gastos (IBI, comunidad, reparaciones, máquinas o útiles nuevos, seguros y otros).</li>
+    <li><strong>Copia de seguridad</strong> completa en un archivo JSON y restauración, compatible con las copias de la versión anterior.</li>
+    <li><strong>PIN opcional</strong> al abrir la app.</li>
+    <li>Uso <strong>sin conexión</strong> e instalación como app en móvil, tablet u ordenador; interfaz adaptable al móvil.</li>
+  </ul>
+  <p class="nota">Está pensada para uso personal: <strong>no hay cuentas, ni usuarios, ni servidor donde se guarden los datos</strong>. Todo queda en el dispositivo desde el que se usa.</p>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s2">
+  <h2>2. Principios de funcionamiento</h2>
+
+  <h3 id="s2-1">2.1 Datos solo en el dispositivo</h3>
+  <ul>
+    <li>Los datos se guardan en el <strong>almacenamiento local del navegador</strong> del dispositivo.</li>
+    <li>No se envían a internet ni a ningún servidor.</li>
+    <li>Cada combinación de <strong>dispositivo + navegador + dirección exacta de la app</strong> tiene sus propios datos.</li>
+    <li>Si se borran los datos de navegación del sitio, se pierden los datos salvo que exista una copia.</li>
+    <li>El modo incógnito no conserva los datos al cerrar.</li>
+    <li>En iPhone/iPad conviene instalar la app en la pantalla de inicio para reducir el riesgo de que el navegador libere almacenamiento.</li>
+  </ul>
+
+  <h3 id="s2-2">2.2 Sin sincronización automática</h3>
+  <ul>
+    <li>No hay sincronización entre dispositivos.</li>
+    <li>Para usar los datos en otro dispositivo hay que <strong>exportar una copia</strong> en uno e <strong>importarla</strong> en el otro.</li>
+    <li>Si dos personas usan la app en dispositivos distintos, cada una tiene su propia base de datos independiente.</li>
+    <li>Importar una copia <strong>reemplaza</strong> todos los datos del dispositivo donde se importa; no fusiona.</li>
+  </ul>
+
+  <h3 id="s2-3">2.3 App instalable y sin conexión</h3>
+  <ul>
+    <li>Se puede instalar como app en Android, iPhone/iPad y ordenador.</li>
+    <li>Una vez cargada por primera vez con conexión, funciona sin conexión.</li>
+    <li>Las actualizaciones se descargan al abrirla de nuevo con conexión.</li>
+    <li>No se puede usar por primera vez sin conexión.</li>
+  </ul>
+
+  <h3 id="s2-4">2.4 Idioma y moneda</h3>
+  <ul>
+    <li>Toda la interfaz está en <strong>español</strong>.</li>
+    <li>Importes en <strong>euros</strong>.</li>
+    <li>Fechas mostradas en formato <strong>día/mes/año</strong>.</li>
+    <li>Importes también escritos <strong>en letras</strong> en los documentos PDF.</li>
+  </ul>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s3">
+  <h2>3. Mapa de pantallas</h2>
+  <div class="tabla-scroll">
+  <table>
+    <thead><tr><th>Pantalla</th><th>Para qué sirve</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Lista de propiedades</strong></td><td>Elegir qué propiedad gestionar, crear una nueva o cargar datos de ejemplo si está vacía. En los garajes muestra el inquilino, el precio y el IPC.</td></tr>
+      <tr><td><strong>Menú de una propiedad</strong></td><td>Punto de entrada de casas y garajes. Orden: <strong>Contrato → Pagos (y suministros) → Comunidad (solo garajes) → Rendimiento → Editar</strong>.</td></tr>
+      <tr><td><strong>Contrato</strong></td><td>Rellenar los datos del contrato (casa o garaje), descargar el PDF y guardarlo en el historial; pestañas Datos, Inventario (solo casas) y Contratos guardados.</td></tr>
+      <tr><td><strong>Pagos y suministros</strong> (casas)</td><td>Pestañas Recibos, Pagos (cuadrícula + tabla del piso), Suministros (facturas, resumen y configuración), Historial y Habitaciones.</td></tr>
+      <tr><td><strong>Pagos y recibos</strong> (garajes)</td><td>Pestañas Emitir recibo, Tabla de pagos (con deuda acumulada) y Recibos emitidos.</td></tr>
+      <tr><td><strong>Comunidad</strong> (garajes)</td><td>Activar la comunidad de la plaza y gestionar sus facturas con el mismo flujo de cargo, notificación y pago.</td></tr>
+      <tr><td><strong>Rendimiento</strong></td><td>Ver ingresos y gastos del año por concepto y apuntar, editar o eliminar gastos.</td></tr>
+      <tr><td><strong>Mis datos</strong></td><td>Perfil del arrendador, copias de seguridad, PIN y borrado total.</td></tr>
+      <tr><td><strong>Pantalla de bloqueo</strong></td><td>Pedir el PIN antes de mostrar cualquier dato.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>La navegación funciona con el botón «atrás» del navegador y al recargar la página se mantiene la pantalla en la que estabas.</p>
+  <p>La interfaz es adaptable: en pantallas pequeñas las tablas se desplazan en horizontal y los botones y formularios se reorganizan para usarla en el móvil.</p>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s4">
+  <h2>4. «Mis datos»</h2>
+
+  <h3 id="s4-1">4.1 Perfil del arrendador/a</h3>
+  <p>Campos:</p>
+  <ul>
+    <li>Nombre completo.</li>
+    <li>DNI.</li>
+    <li>Dirección.</li>
+    <li>Teléfono.</li>
+    <li>IBAN.</li>
+    <li>Entidad bancaria y localidad.</li>
+  </ul>
+  <p>Uso de cada dato:</p>
+  <ul>
+    <li><strong>Nombre, DNI, dirección y teléfono:</strong> aparecen en los recibos, en el contrato y en el resumen de suministros.</li>
+    <li><strong>IBAN:</strong> se usa en el contrato y en el recibo de garaje.</li>
+    <li><strong>Entidad bancaria y localidad:</strong> se usa en el contrato.</li>
+  </ul>
+  <p>Reglas:</p>
+  <ul>
+    <li>Se puede guardar el perfil incompleto.</li>
+    <li>Si falta el nombre, al emitir un recibo o un recibo de garaje aparece un aviso de que se complete el perfil.</li>
+    <li>El contrato exige nombre, DNI, dirección, teléfono e IBAN del arrendador.</li>
+    <li>El perfil se incluye en las copias de seguridad.</li>
+  </ul>
+
+  <h3 id="s4-2">4.2 Copias de seguridad</h3>
+  <h4>Exportar copia</h4>
+  <ul>
+    <li>Genera un archivo JSON llamado <code>recibos-alquiler-copia-AAAA-MM-DD.json</code>.</li>
+    <li>Incluye: perfil, propiedades, habitaciones, recibos de alquiler, pagos de habitaciones, recibos de garaje, facturas de suministros, <strong>contratos guardados</strong> y <strong>gastos</strong> (versión 2 de la copia).</li>
+    <li><strong>No incluye el PIN</strong> ni la fecha de última copia.</li>
+    <li>Al exportar, se guarda la fecha de la última copia hecha en ese dispositivo.</li>
+    <li>El archivo se descarga al dispositivo; la app no lo guarda en ningún sitio.</li>
+  </ul>
+  <h4>Importar copia</h4>
+  <ul>
+    <li>Se elige un archivo JSON.</li>
+    <li>Antes de importar se pide confirmación, avisando de que se reemplazarán <strong>todos</strong> los datos actuales.</li>
+    <li>El archivo se valida antes de tocar nada:
+      <ul>
+        <li>Debe ser un JSON válido.</li>
+        <li>Debe ser una copia de esta aplicación.</li>
+        <li>Debe tener una versión compatible (1 o 2).</li>
+        <li>Debe contener las listas de datos necesarias.</li>
+        <li>Los tipos de propiedad, estados de recibo, tipos de suministro, años, meses e importes deben ser válidos.</li>
+      </ul>
+    </li>
+    <li>Si el archivo no es válido, <strong>no se modifica nada</strong>.</li>
+    <li>Si la copia es de una versión más nueva de la app, se rechaza y se pide actualizar.</li>
+    <li>Las copias de la <strong>versión 1</strong> (sin contratos ni gastos) se importan sin problema: se completan con listas vacías y se convierten los campos antiguos de las facturas (por ejemplo, «fecha de cobro» pasa a «fecha de cargo»).</li>
+    <li>Si es válida, sustituye todos los datos de forma atómica.</li>
+    <li>No se importa el PIN: el PIN es propio de cada dispositivo.</li>
+  </ul>
+  <h4>Recordatorio de copia</h4>
+  <ul>
+    <li>La app muestra un aviso cuando hay al menos una propiedad y nunca se ha exportado una copia o han pasado más de <strong>30 días</strong> desde la última exportación.</li>
+    <li>El aviso se puede ocultar temporalmente, pero vuelve a aparecer al recargar mientras no se haga una copia.</li>
+    <li>En «Mis datos» se muestra la fecha de la última copia o «Nunca».</li>
+    <li>Tras importar una copia en un dispositivo nuevo, el aviso puede seguir apareciendo hasta que se exporte una copia en ese dispositivo.</li>
+  </ul>
+  <p class="aviso"><strong>Contenido sensible:</strong> las copias contienen DNI, IBAN, direcciones e importes. Deben guardarse en un lugar privado y no subirse al repositorio. El proyecto bloquea los nombres de archivo de copia para evitar subirlos por error.</p>
+
+  <h3 id="s4-3">4.3 PIN de apertura</h3>
+  <ul>
+    <li>Es <strong>opcional</strong>.</li>
+    <li>Debe tener entre <strong>4 y 8 dígitos</strong>.</li>
+    <li>Se puede:
+      <ul>
+        <li><strong>Activar:</strong> se introduce dos veces para confirmar.</li>
+        <li><strong>Cambiar:</strong> exige el PIN actual y uno nuevo distinto, repetido dos veces.</li>
+        <li><strong>Quitar:</strong> exige el PIN actual.</li>
+      </ul>
+    </li>
+    <li>Si está activado:
+      <ul>
+        <li>Se pide al abrir la app, antes de mostrar cualquier dato.</li>
+        <li>Hay un botón <strong>«Bloquear»</strong> en la cabecera para bloquearla al momento.</li>
+      </ul>
+    </li>
+    <li>Si el PIN es incorrecto: se muestra «PIN incorrecto. Inténtalo de nuevo.», se borra el campo, hay una pequeña espera antes de responder y no hay límite de intentos.</li>
+    <li>El PIN se guarda como hash, nunca en claro.</li>
+    <li><strong>No cifra</strong> la base de datos: es solo una barrera de acceso.</li>
+    <li><strong>No se incluye en las copias.</strong></li>
+    <li><strong>No se puede recuperar si se olvida.</strong> La única salida es borrar los datos del sitio y restaurar una copia.</li>
+    <li>Es propio de cada dispositivo y navegador.</li>
+  </ul>
+
+  <h3 id="s4-4">4.4 Borrar todos los datos</h3>
+  <ul>
+    <li>Se hace desde «Mis datos».</li>
+    <li>Pide <strong>dos confirmaciones</strong>.</li>
+    <li>Borra perfil, propiedades, habitaciones, recibos, pagos, garajes, facturas, contratos y gastos.</li>
+    <li><strong>Mantiene el PIN</strong> activado en ese dispositivo.</li>
+    <li>Reinicia la fecha de última copia.</li>
+    <li>La app vuelve al estado vacío.</li>
+    <li>Es irreversible salvo que se tenga una copia.</li>
+  </ul>
+
+  <h3 id="s4-5">4.5 Información de privacidad</h3>
+  <p>La app incluye una explicación de que no hay servidor ni base de datos en internet, que todo se guarda en el almacenamiento local del navegador, que funciona sin conexión y que nadie más ve los datos.</p>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s5">
+  <h2>5. Propiedades</h2>
+
+  <h3 id="s5-1">5.1 Crear propiedad</h3>
+  <ul>
+    <li>Hay que elegir el tipo: <strong>Casa / vivienda</strong> o <strong>Plaza de garaje</strong>.</li>
+    <li>El tipo es obligatorio y <strong>no se puede cambiar después</strong>.</li>
+    <li>El nombre es obligatorio; sirve para reconocer la propiedad.</li>
+    <li>Campos comunes opcionales: calle y número, código postal, municipio y provincia.</li>
+    <li>Si es una <strong>casa</strong>: se elige cómo se cobran los suministros: <em>se reparten entre las habitaciones</em> (parte fija en cada recibo) o <em>hay un solo inquilino que paga los suministros (no se reparte)</em>.</li>
+    <li>Si es un <strong>garaje</strong>: se pueden rellenar ya el inquilino/a (nombre, DNI/NIE, dirección y teléfono; <strong>sin matrícula</strong>), el precio mensual, el IPC, la deuda que venía de antes y la casilla «Esta plaza tiene gastos de comunidad».</li>
+    <li>Al crear una propiedad, se abre su menú (o se vuelve a la lista, según el caso).</li>
+    <li>Si no hay propiedades, la pantalla muestra un mensaje y dos botones: «Crear propiedad» y «Cargar datos de ejemplo».</li>
+  </ul>
+
+  <h3 id="s5-2">5.2 Lista de propiedades</h3>
+  <ul>
+    <li>Se ordenan por fecha de creación y, si coinciden, por nombre.</li>
+    <li>Cada una muestra icono de casa o garaje, nombre, tipo y calle/municipio si existen.</li>
+    <li>En los garajes se muestra además el inquilino/a (con DNI si lo hay), el precio mensual y el IPC.</li>
+    <li>Al pulsar una propiedad se abre su <strong>menú</strong> (tanto en casas como en garajes).</li>
+  </ul>
+
+  <h3 id="s5-3">5.3 Menú de una propiedad</h3>
+  <p>El orden de las opciones es siempre el mismo:</p>
+  <ol>
+    <li><strong>Contrato:</strong> contrato de arrendamiento (habitación o plaza de garaje) con los datos del inquilino y su historial.</li>
+    <li><strong>Pagos y suministros</strong> (casas) o <strong>Pagos y recibos</strong> (garajes): recibos, cuadrícula/tabla de pagos, suministros, historial y habitaciones en casas; emitir recibo, tabla de pagos y recibos emitidos en garajes.</li>
+    <li><strong>Comunidad</strong> (solo garajes): facturas de comunidad y estado de cobro.</li>
+    <li><strong>Rendimiento:</strong> ingresos del año menos gastos (IBI, comunidad, reparaciones, máquinas…).</li>
+    <li><strong>Editar datos de la propiedad.</strong></li>
+  </ol>
+  <p>Muestra el nombre, la dirección y, en las casas, un resumen de suministros del tipo «Gestionas: Agua, Luz, Internet» o «Sin configurar». En los garajes muestra el inquilino de la ficha y el precio mensual.</p>
+
+  <h3 id="s5-4">5.4 Editar propiedad</h3>
+  <ul>
+    <li>Se pueden cambiar nombre, calle, código postal, municipio y provincia.</li>
+    <li>El tipo no se puede cambiar.</li>
+    <li>En una <strong>casa</strong> se puede cambiar el reparto de suministros (por habitaciones o inquilino único). Los suministros que se gestionan se marcan en «Suministros → Configuración».</li>
+    <li>En un <strong>garaje</strong> se pueden cambiar inquilino/a (nombre, DNI/NIE, dirección, teléfono), precio mensual, IPC, deuda inicial y la casilla de comunidad.</li>
+    <li>Se puede eliminar la propiedad.</li>
+  </ul>
+
+  <h3 id="s5-5">5.5 Eliminar propiedad</h3>
+  <ul>
+    <li>Pide confirmación.</li>
+    <li>El aviso indica qué se va a borrar: en una casa, habitaciones, recibos, pagos, suministros, contratos y gastos; en un garaje, sus recibos, contratos, facturas de comunidad y gastos.</li>
+    <li>El borrado es <strong>en cascada</strong> y definitivo.</li>
+    <li>No se puede deshacer.</li>
+  </ul>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s6">
+  <h2>6. Habitaciones</h2>
+
+  <h3 id="s6-1">6.1 Datos de una habitación</h3>
+  <ul>
+    <li><strong>Número de habitación</strong> (obligatorio).</li>
+    <li><strong>Concepto o descripción</strong> (opcional).</li>
+    <li><strong>Renta mensual</strong> (obligatoria, no negativa).</li>
+    <li><strong>Suministros mensuales</strong> (opcional, por defecto 0, no negativos).</li>
+    <li><strong>Inquilino/a</strong> (nombre obligatorio).</li>
+    <li><strong>DNI / NIE</strong> (opcional).</li>
+    <li><strong>Dirección del inquilino/a</strong> (opcional).</li>
+    <li><strong>Teléfono</strong> (opcional).</li>
+  </ul>
+
+  <h3 id="s6-2">6.2 Reglas</h3>
+  <ul>
+    <li>El número de habitación debe ser <strong>único dentro de la misma propiedad</strong>.</li>
+    <li>Se puede repetir el mismo número en propiedades distintas.</li>
+    <li>No se puede guardar una habitación sin número, sin inquilino o sin renta.</li>
+    <li>Renta y suministros no pueden ser negativos.</li>
+    <li>Las habitaciones se ordenan numéricamente.</li>
+    <li>Se pueden editar y borrar.</li>
+  </ul>
+
+  <h3 id="s6-3">6.3 Borrar una habitación</h3>
+  <ul>
+    <li>Pide confirmación e incluye el nombre del inquilino.</li>
+    <li>Se borra la habitación y sus marcas de pago.</li>
+    <li><strong>Los recibos ya emitidos se conservan</strong>: guardan una copia de los datos de la habitación y del inquilino, pero pierden el vínculo con la habitación.</li>
+  </ul>
+
+  <h3 id="s6-4">6.4 Relación con los recibos</h3>
+  <ul>
+    <li>Editar una habitación <strong>no modifica los recibos ya emitidos</strong>.</li>
+    <li>Los recibos son una «foto» de los datos en el momento de emitirlos.</li>
+    <li>Los cambios en la ficha de la habitación solo afectan a los recibos nuevos.</li>
+  </ul>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s7">
+  <h2>7. Pagos y suministros (casas)</h2>
+  <p>Desde el menú de la casa, la opción <strong>«Pagos y suministros»</strong> abre cinco pestañas: <strong>Recibos, Pagos, Suministros, Historial y Habitaciones</strong>. Los recibos de alquiler y los suministros van por separado: los suministros se gestionan en su pestaña y no generan recibos de alquiler.</p>
+
+  <h3 id="s7-1">7.1 Emitir un recibo de alquiler</h3>
+  <p>Requisitos:</p>
+  <ul>
+    <li>Debe existir al menos una habitación. Si no hay, se indica que primero se añada una.</li>
+  </ul>
+  <p>Datos del formulario:</p>
+  <ul>
+    <li><strong>Habitación:</strong> se elige de la lista; muestra número e inquilino.</li>
+    <li><strong>Fecha de pago:</strong> al elegirla, se rellenan automáticamente el mes y el año.</li>
+    <li><strong>Mes y año:</strong> se pueden cambiar manualmente.</li>
+    <li><strong>Renta:</strong> se rellena con la renta de la habitación, pero se puede modificar para ese recibo.</li>
+    <li><strong>Suministros:</strong> se rellenan con los de la habitación, pero se pueden modificar; si se dejan vacíos, valen 0.</li>
+  </ul>
+  <p>Reglas de emisión:</p>
+  <ul>
+    <li>Mes y año deben ser válidos; la fecha de pago es obligatoria; renta y suministros deben ser números no negativos.</li>
+    <li>Solo puede existir <strong>un recibo emitido por habitación, año y mes</strong>.</li>
+    <li>Si ya existe uno emitido, se muestra un error y se sugiere anularlo en «Historial» antes de emitir otro.</li>
+    <li>Los recibos <strong>anulados no bloquean</strong> la emisión de uno nuevo.</li>
+    <li>Al emitir se asigna un número correlativo, se guarda una copia de los datos de la habitación y del inquilino, se guardan renta y suministros de ese recibo, se marca automáticamente ese mes como <strong>pagado</strong> en la cuadrícula de pagos con la fecha del recibo y se descarga el PDF.</li>
+    <li>Si el PDF falla, el recibo queda guardado y se puede descargar después desde el historial.</li>
+  </ul>
+
+  <h3 id="s7-2">7.2 Numeración de recibos</h3>
+  <ul>
+    <li>Formato: <strong>AAAA-NNNN</strong> (por ejemplo, <code>2026-0001</code>).</li>
+    <li>La secuencia es <strong>por año</strong>; al cambiar de año vuelve a empezar en <code>0001</code>.</li>
+    <li>La numeración es <strong>global para todas las propiedades</strong> de la app, no por propiedad.</li>
+    <li>Se calcula tomando la secuencia más alta existente de ese año y sumando 1.</li>
+    <li>Los recibos anulados o quitados siguen contando para la numeración.</li>
+    <li>Si se elimina definitivamente el último recibo de un año, su número podría volver a asignarse al siguiente.</li>
+  </ul>
+
+  <h3 id="s7-3">7.3 PDF del recibo de habitación</h3>
+  <p>El PDF incluye:</p>
+  <ul>
+    <li>Título «RECIBO DE ALQUILER» y número de recibo.</li>
+    <li>Datos del inquilino/a: nombre, DNI, dirección y teléfono.</li>
+    <li>Datos del arrendador/a: nombre, DNI, dirección y teléfono.</li>
+    <li>Cantidad de renta, en euros y en letras.</li>
+    <li>Suministros, en euros y en letras.</li>
+    <li>Total, en euros y en letras.</li>
+    <li>Concepto de la habitación y número de habitación.</li>
+    <li>Periodo: del día 1 al último día del mes.</li>
+    <li>Método de pago: transferencia bancaria.</li>
+    <li>Fecha de pago y total a pagar.</li>
+  </ul>
+  <p>Nombre del archivo: <code>AAAA MM Alquiler Habitación N.pdf</code>.</p>
+  <p class="nota">El recibo de habitación <strong>no imprime el IBAN</strong>; el de garaje sí lo imprime si está configurado.</p>
+
+  <h3 id="s7-4">7.4 Cuadrícula de pagos y tabla del piso</h3>
+  <p>La pestaña <strong>Pagos</strong> contiene dos tablas:</p>
+  <h4>Cuadrícula de pagos (editable)</h4>
+  <ul>
+    <li>Muestra una tabla de <strong>habitaciones × 12 meses</strong> para un año.</li>
+    <li>Se puede cambiar de año: año anterior, año actual o año siguiente.</li>
+    <li>Cada casilla indica <strong>✓ Pagado</strong> o casilla vacía = pendiente.</li>
+    <li>Al pulsar una casilla se alterna entre pagado y pendiente.</li>
+    <li>Al marcar pagado se guarda la fecha del día; al marcar pendiente se borra la fecha.</li>
+    <li>Solo hay dos estados: pagado o pendiente. <strong>No hay pagos parciales ni importes</strong> en las habitaciones.</li>
+    <li>Regla de visualización: si existe una marca expresa de pago, manda esa marca; si no existe marca, se considera pagado cuando hay un recibo <strong>emitido</strong> de esa habitación, año y mes.</li>
+    <li>Al emitir un recibo se crea automáticamente una marca de pagado.</li>
+    <li>Anular o eliminar un recibo <strong>no desmarca</strong> automáticamente el pago; hay que cambiarlo a mano si corresponde.</li>
+    <li>Al pulsar la cabecera de un mes se selecciona ese mes y debajo se muestra el historial de recibos de ese mes, incluyendo emitidos, anulados y quitados, con opción de descargar sus PDF.</li>
+  </ul>
+  <h4>Tabla de pagos del piso (solo lectura)</h4>
+  <ul>
+    <li>Resumen de todo el piso para el año elegido, con una fila por mes: <strong>Mes, Habitaciones pagadas, Esperado, Recibido y Pendiente</strong>, y totales anuales.</li>
+    <li><strong>Esperado:</strong> suma de renta + suministros de todas las habitaciones del piso.</li>
+    <li><strong>Recibido:</strong> suma de renta + suministros de las habitaciones marcadas como pagadas ese mes.</li>
+    <li><strong>Pendiente:</strong> esperado − recibido (en rojo si es mayor que 0).</li>
+    <li>No se edita desde aquí: para cambiar un pago se usa la cuadrícula.</li>
+    <li>Esta misma tabla del piso (solo lectura) se muestra también en la pantalla de <strong>Contrato</strong>.</li>
+  </ul>
+  <p>Los garajes no tienen cuadrícula: usan su propia tabla de pagos (sección 10).</p>
+
+  <h3 id="s7-5">7.5 Pestaña Suministros</h3>
+  <p>Dentro de «Pagos y suministros», la pestaña <strong>Suministros</strong> abre la gestión de agua, luz, gas, internet y comunidad de la casa, con sus propias pestañas <strong>Facturas, Resumen mensual y Configuración</strong>. Se detalla en la sección 9.</p>
+
+  <h3 id="s7-6">7.6 Historial de recibos</h3>
+  <ul>
+    <li>Se ordena del más reciente al más antiguo: primero por año y luego por secuencia.</li>
+    <li>Cada recibo muestra número, habitación, inquilino/a, mes y año, total (renta + suministros), fecha de pago y estado.</li>
+    <li>Estados: <strong>Emitido</strong> (válido y visible), <strong>Anulado</strong> (invalidado) y <strong>Anulado y quitado</strong> (anulado y oculto de la lista principal).</li>
+  </ul>
+  <p>Acciones:</p>
+  <ul>
+    <li><strong>PDF:</strong> descarga de nuevo el recibo.</li>
+    <li><strong>Anular:</strong> pide confirmación; marca el recibo como anulado y lo quita de la lista.</li>
+    <li><strong>Mostrar quitados:</strong> permite ver los recibos anulados y ocultos.</li>
+    <li><strong>Desanular:</strong> vuelve a poner el recibo como emitido. Se bloquea si ya existe otro recibo emitido de la misma habitación, año y mes; en ese caso se indica que primero hay que anular el otro.</li>
+    <li><strong>Quitar:</strong> oculta un recibo anulado de la lista.</li>
+    <li><strong>Mostrar:</strong> vuelve a mostrar un recibo anulado que estaba oculto.</li>
+    <li><strong>Eliminar permanentemente:</strong> solo aparece para recibos anulados y ocultos; pide confirmación y es irreversible.</li>
+  </ul>
+  <p>Reglas:</p>
+  <ul>
+    <li>Solo se pueden ocultar recibos <strong>anulados</strong>.</li>
+    <li>Un recibo emitido no se puede ocultar directamente.</li>
+    <li>Un recibo emitido no se puede eliminar desde la interfaz; primero hay que anularlo y quitarlo.</li>
+    <li>Los recibos no se pueden editar. Si un recibo está mal, se anula y se emite otro.</li>
+    <li>Al desanular, se comprueba que no exista otro recibo emitido de la misma habitación y mes.</li>
+  </ul>
+
+  <h3 id="s7-7">7.7 Reglas de negocio de los recibos de habitación</h3>
+  <ol>
+    <li>Un recibo pertenece a una habitación y a una propiedad.</li>
+    <li>Guarda una copia de los datos del inquilino y de la habitación en el momento de emitirse.</li>
+    <li>Guarda la renta y los suministros de ese recibo, que pueden diferir de los de la ficha actual.</li>
+    <li>Solo puede haber un recibo <strong>emitido</strong> por habitación, año y mes.</li>
+    <li>Los recibos anulados no cuentan para esa restricción.</li>
+    <li>Se puede emitir uno nuevo tras anular el anterior.</li>
+    <li>No se puede desanular un recibo si ya hay otro emitido del mismo mes.</li>
+    <li>Solo se pueden ocultar recibos anulados.</li>
+    <li>El borrado definitivo solo se ofrece para recibos anulados y ocultos.</li>
+    <li>La numeración es correlativa por año y global para todas las propiedades.</li>
+    <li>La fecha de pago no tiene que coincidir obligatoriamente con el mes del recibo: el mes y el año se eligen aparte.</li>
+    <li>El periodo del recibo es siempre el mes completo, del día 1 al último día.</li>
+    <li>Emitir un recibo marca el pago como realizado, pero el pago se puede desmarcar después.</li>
+    <li>Anular o borrar un recibo no cambia automáticamente la marca de pago.</li>
+    <li>Borrar una habitación conserva los recibos, pero los deja sin vínculo con la habitación.</li>
+    <li>Los recibos de alquiler y las facturas de suministros son independientes: una factura de suministro no genera un recibo de alquiler.</li>
+    <li>La tabla de pagos del piso es solo de consulta y se calcula con la renta y los suministros actuales de las habitaciones.</li>
+  </ol>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s8">
+  <h2>8. Contrato de arrendamiento</h2>
+  <p>Hay dos modelos: <strong>contrato de habitación</strong> (para casas) y <strong>contrato de plaza de garaje</strong> (para garajes). Ambos se generan en PDF, se validan antes de descargar y se guardan en el historial al descargarlos.</p>
+
+  <h3 id="s8-1">8.1 Pestañas</h3>
+  <ul>
+    <li><strong>Datos.</strong></li>
+    <li><strong>Inventario</strong> (solo en casas; no aparece en garajes).</li>
+    <li><strong>Contratos guardados</strong> (con el número de contratos entre paréntesis).</li>
+  </ul>
+
+  <h3 id="s8-2">8.2 Datos del contrato (casa)</h3>
+  <p>Se puede empezar eligiendo una habitación para rellenar automáticamente: nombre del inquilino, DNI, dirección, móvil, descripción de la habitación, número de habitación, renta y suministros. Después, todos los campos se pueden modificar a mano. Si se elige otra habitación, se empieza un contrato nuevo (no se pisa uno guardado).</p>
+  <p>Campos del formulario:</p>
+  <ul>
+    <li>Habitación (opcional; solo para rellenar los datos).</li>
+    <li>Fecha del contrato.</li>
+    <li>Tratamiento de la arrendataria: <strong>Dña.</strong> o <strong>D.</strong></li>
+    <li>Nombre completo.</li>
+    <li>Nacionalidad del DNI.</li>
+    <li>DNI / documento.</li>
+    <li>Domicilio a efecto de notificaciones.</li>
+    <li>Móvil.</li>
+    <li>Descripción de la habitación.</li>
+    <li>Número de habitación.</li>
+    <li>Fecha de inicio y fecha de fin.</li>
+    <li>Renta mensual y suministros mensuales.</li>
+    <li>Servicios independientes de la renta.</li>
+    <li>Gastos incluidos en la renta (opcional).</li>
+    <li>Fecha de la reserva e importe de reserva / fianza.</li>
+    <li>Incluir inventario en página aparte y texto del inventario (pestaña Inventario).</li>
+  </ul>
+
+  <h3 id="s8-3">8.3 Contrato de plaza de garaje</h3>
+  <ul>
+    <li>Al abrir el contrato de un garaje, el formulario se rellena automáticamente con los datos de la ficha de la plaza: nombre, DNI/NIE, domicilio y móvil del inquilino/a, precio mensual e IPC. Se pueden cambiar para ese contrato.</li>
+    <li>Campos: fecha del contrato, tratamiento, nombre, nacionalidad del DNI, DNI, domicilio, móvil, inicio, fin, precio mensual (€), IPC aplicado (%) y fecha e importe de la reserva / fianza.</li>
+    <li>No tiene pestaña Inventario ni campos de habitación o suministros mensuales.</li>
+    <li>PDF: título <strong>«Contrato de arrendamiento de plaza de garaje»</strong>. Cláusulas: objeto (la plaza y su dirección, destinada al estacionamiento de un vehículo), destino, duración (con preaviso de un mes y pérdida de la fianza si se resuelve antes), precio (renta mensual en euros y letras, pago los primeros 5 días de cada mes, transferencia con banco e IBAN), actualización anual según IPC (indicando el IPC pactado), obras y mantenimiento, prohibición de cesión y subarriendo, pago y fianza (reserva, devolución al finalizar la relación), impago (rescisión), jurisdicción (juzgados del lugar) y firmas, con el número de folios.</li>
+    <li>Nombre del archivo: <code>AAAA MM ARRENDAMIENTO DE PLAZA DE GARAJE &lt;propiedad&gt; &lt;primer nombre&gt;.pdf</code>.</li>
+  </ul>
+
+  <h3 id="s8-4">8.4 Datos obligatorios para poder descargar</h3>
+  <ul>
+    <li><strong>Del arrendador/a:</strong> nombre, DNI, dirección, teléfono, IBAN y banco (entidad) en «Mis datos».</li>
+    <li><strong>De la propiedad:</strong> calle y municipio.</li>
+    <li><strong>Del contrato:</strong> fecha del contrato, tratamiento, nombre de la arrendataria, nacionalidad, DNI, fecha de inicio, fecha de fin, fecha de la reserva y renta o precio mayores que 0.</li>
+    <li><strong>Además, solo en casas:</strong> número de habitación.</li>
+  </ul>
+  <p>Si falta algo, se muestra la lista de lo que falta y el botón de descarga está desactivado.</p>
+  <p>No se exigen obligatoriamente: el domicilio o móvil de la arrendataria, la descripción de la habitación, los servicios, los gastos incluidos, el importe de la reserva, el IPC del garaje ni el inventario.</p>
+
+  <h3 id="s8-5">8.5 Cálculos y avisos</h3>
+  <ul>
+    <li>En casas: muestra la renta en euros y en letras y el primer pago (renta + suministros) en euros y en letras.</li>
+    <li>En garajes: muestra el precio mensual en euros y en letras y, si el IPC es mayor que 0, el IPC aplicado.</li>
+    <li>Al descargar, el contrato se guarda en el historial y se indica con un mensaje. Si el PDF fallara, el contrato ya quedaría guardado y se podría volver a descargar desde «Contratos guardados».</li>
+  </ul>
+
+  <h3 id="s8-6">8.6 Contenido del PDF (casa)</h3>
+  <p>El contrato sigue un modelo fijo con estas partes:</p>
+  <ul>
+    <li>Título: «Contrato de arrendamiento de vivienda amueblada»; lugar y fecha; reunión de las partes (arrendadora y arrendataria); exposición.</li>
+    <li>Condiciones:
+      <ol>
+        <li><strong>Objeto:</strong> una de las N habitaciones de la vivienda, con dirección.</li>
+        <li><strong>Destino:</strong> solo vivienda.</li>
+        <li><strong>Duración:</strong> desde la fecha de inicio hasta la fecha de fin.</li>
+        <li><strong>Precio:</strong> renta mensual en euros y letras, pago los primeros 5 días de cada mes, gastos incluidos si se indican.</li>
+        <li><strong>Servicios:</strong> gastos independientes, cantidad mensual y posibilidad de cobrar aparte lo que exceda, justificándolo con facturas.</li>
+        <li><strong>Forma de pago:</strong> transferencia bancaria, entidad e IBAN.</li>
+        <li><strong>Actualización:</strong> prórroga y actualización anual según IPC.</li>
+        <li><strong>Obras y mantenimiento:</strong> obligaciones de conservación y reparto de reparaciones.</li>
+        <li><strong>Cesion y subarriendo:</strong> prohibidos.</li>
+        <li><strong>Limpieza:</strong> autorización de limpieza mensual si se pacta.</li>
+        <li><strong>Pago y fianza:</strong> importe de la reserva/fianza, primer pago, devolución en 45 días y descuento de 60 € para limpieza final.</li>
+        <li><strong>Impago:</strong> rescisión del contrato.</li>
+        <li><strong>Jurisdicción:</strong> juzgados y tribunales del municipio.</li>
+      </ol>
+    </li>
+    <li>Firmas de arrendadora y arrendataria; número de folios; inventario opcional en página aparte.</li>
+  </ul>
+
+  <h3 id="s8-7">8.7 Inventario</h3>
+  <ul>
+    <li>Solo existe en los contratos de casa; es opcional y sale en una página aparte.</li>
+    <li>Se escribe como texto libre.</li>
+    <li>Las líneas que empiezan por <code># </code> salen en negrita, para usarlas como títulos de sección.</li>
+  </ul>
+
+  <h3 id="s8-8">8.8 Contratos guardados (historial)</h3>
+  <ul>
+    <li>Al descargar un contrato se guarda automáticamente una <strong>instantánea</strong> en la pestaña «Contratos guardados».</li>
+    <li>La instantánea incluye: propiedad, tipo (habitación o garaje), habitación (si aplica), fechas del contrato, inicio y fin, nombre, DNI, dirección y teléfono del inquilino/a, renta, suministros, fianza y todos los datos del contrato para poder regenerar el PDF.</li>
+    <li>Se conserva aunque después cambie el inquilino, la renta o la ficha de la propiedad: los contratos antiguos no se modifican solos.</li>
+    <li>Cada contrato guardado muestra: nombre del inquilino/a, tipo (Habitación o Plaza de garaje), DNI, fecha del contrato, periodo (del inicio al fin), renta y, si es casa, la suma de suministros.</li>
+    <li><strong>PDF:</strong> regenera y descarga el PDF con los datos guardados.</li>
+    <li><strong>Cargar:</strong> rellena el formulario con el contrato guardado y entra en modo edición. El botón principal pasa a «Actualizar contrato guardado y descargar PDF» y al descargarlo se <strong>actualiza el mismo contrato</strong> del historial.</li>
+    <li><strong>Nuevo contrato:</strong> aparece en modo edición; limpia el formulario (en garajes vuelve a cargar los datos de la ficha de la plaza) y vuelve a modo creación para no pisar el contrato guardado.</li>
+    <li><strong>Eliminar:</strong> pide confirmación y borra el contrato del historial; los PDF ya descargados no se borran.</li>
+  </ul>
+
+  <h3 id="s8-9">8.9 Numeración de páginas y nombre del archivo</h3>
+  <p>Todas las páginas llevan «Página X de Y». El número total de folios se calcula antes de generar el documento final para que aparezca correctamente en el texto.</p>
+  <p>Nombre del archivo del contrato de casa: incluye la fecha de inicio, el texto «ARRENDAMIENTO DE VIVIENDA», el nombre de la propiedad, el primer nombre de la arrendataria y el número de habitación. En garajes: fecha de inicio, «ARRENDAMIENTO DE PLAZA DE GARAJE», propiedad y primer nombre.</p>
+
+  <h3 id="s8-10">8.10 Limitaciones del contrato</h3>
+  <ul>
+    <li>El texto de las cláusulas es <strong>fijo</strong>; no se puede editar desde la app.</li>
+    <li>No se validan formatos de DNI, IBAN, teléfono ni código postal.</li>
+    <li>No se comprueba que la fecha de fin sea posterior a la de inicio.</li>
+    <li>No se firma digitalmente; las firmas son líneas para firmar a mano o imprimir.</li>
+    <li>El historial guarda los datos, no el PDF firmado ni escaneado; si se pierde el dispositivo, se recupera con la copia de seguridad.</li>
+  </ul>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s9">
+  <h2>9. Suministros: agua, luz, gas, internet y comunidad</h2>
+  <p>Los suministros se gestionan en <strong>todas las propiedades</strong>: en las casas, desde «Pagos y suministros → Suministros» (agua, luz, gas, internet y comunidad); en los garajes, desde la opción <strong>«Comunidad»</strong> del menú (solo comunidad).</p>
+
+  <h3 id="s9-1">9.1 Configuración</h3>
+  <ul>
+    <li>En casas hay cinco casillas: <strong>Agua, Luz, Gas, Internet y Comunidad</strong>. Se marcan los que gestiona la vivienda y se guarda en la propiedad.</li>
+    <li>En garajes solo existe <strong>Comunidad</strong>. En la ficha de la plaza hay una casilla «Esta plaza tiene gastos de comunidad» (activada por defecto en garajes si no se indica lo contrario) y en «Comunidad → Configuración» también se puede marcar o desmarcar.</li>
+    <li>El menú de la propiedad muestra un resumen: «Gestionas: Agua, Luz, Internet» o «Sin configurar».</li>
+    <li>Los garajes no pueden tener agua, luz, gas ni internet.</li>
+  </ul>
+
+  <h3 id="s9-2">9.2 Facturas y estados (Debe / Pagado)</h3>
+  <p>La pestaña <strong>Facturas</strong> registra las facturas reales de cada compañía o concepto. Datos de una factura:</p>
+  <ul>
+    <li><strong>Suministro:</strong> agua, luz, gas, internet o comunidad (solo los configurados; en garajes, comunidad).</li>
+    <li><strong>Mes y año.</strong></li>
+    <li><strong>Importe de la factura (€)</strong> (obligatorio, no negativo).</li>
+    <li><strong>Importe a cobrar al inquilino (€, opcional):</strong> solo aparece cuando el reparto es de inquilino único (casas sin reparto). Si se deja vacío se cobra el importe de la factura.</li>
+    <li><strong>Compañía o concepto</strong> (opcional).</li>
+    <li><strong>Fecha de cargo en tu cuenta</strong> (fecha 1: cuándo te lo cargan a ti).</li>
+    <li><strong>Fecha de notificación al inquilino</strong> (fecha 2: cuándo se le avisa).</li>
+    <li><strong>Fecha de pago del inquilino</strong> (fecha 3: cuándo te lo ingresa).</li>
+    <li><strong>Nota</strong> (opcional).</li>
+  </ul>
+  <p class="nota">Los campos de periodo de la factura (desde / hasta) se quitaron del formulario. Se mantiene compatibilidad con copias antiguas que los traigan.</p>
+  <p>Estados y acciones:</p>
+  <ul>
+    <li>Si la factura tiene <strong>fecha de pago del inquilino</strong>, el estado es <strong>Pagado</strong>; si no, <strong>Debe</strong>.</li>
+    <li><strong>Marcar pagado:</strong> guarda como fecha de pago la fecha de hoy.</li>
+    <li><strong>Deshacer pago:</strong> quita la fecha de pago y la factura vuelve a estar como «Debe».</li>
+    <li><strong>Editar:</strong> carga la factura en el formulario para corregir cualquier campo (incluida la fecha de pago).</li>
+    <li><strong>Eliminar:</strong> pide confirmación.</li>
+  </ul>
+  <p>Reglas:</p>
+  <ul>
+    <li>Solo se pueden registrar facturas de los suministros marcados en la configuración.</li>
+    <li>Solo puede haber <strong>una factura por propiedad, suministro, año y mes</strong>.</li>
+    <li>Si ya existe una factura de ese suministro y mes, al guardar se <strong>actualiza</strong>; no se crea otra. El formulario indica si va a añadir una factura nueva o actualizar una existente («Añadir factura» / «Actualizar factura»).</li>
+    <li>Al actualizar, los campos opcionales que no se indiquen conservan su valor anterior.</li>
+    <li>Los importes (factura y a cobrar) no pueden ser negativos.</li>
+    <li>La lista del mes muestra suministro, compañía, importe, importe a cobrar si difiere, estado, fechas de cargo, notificación y pago, y nota.</li>
+  </ul>
+
+  <h3 id="s9-3">9.3 Reparto: por habitaciones o inquilino único</h3>
+  <p>Cada casa tiene un modo de reparto de suministros, que se elige en su ficha (o al crearla):</p>
+  <ul>
+    <li><strong>Por habitaciones</strong> (por ejemplo, Arjona): los suministros se reparten como una <strong>parte fija</strong> en cada recibo de alquiler (campo «Suministros mensuales» de la habitación). Lo «Cobrado» es la suma de esas partes fijas y se entiende <strong>recibido</strong> junto con el alquiler; el pendiente es 0.</li>
+    <li><strong>Inquilino único, sin reparto</strong> (por ejemplo, Camas): hay un solo inquilino pagador. Se repercute el importe de cada factura (o el importe a cobrar indicado) y se da por <strong>recibido</strong> cuando la factura tiene fecha de pago. Lo pendiente es lo repercutido menos lo recibido.</li>
+  </ul>
+  <p>Los garajes funcionan siempre como inquilino único con la comunidad: se repercute el importe de cada factura de comunidad y se recibe al marcarla pagada.</p>
+  <p>Los recibos de alquiler van aparte: las facturas de suministros no generan recibos de alquiler ni modifican las rentas.</p>
+
+  <h3 id="s9-4">9.4 Resumen mensual y anual</h3>
+  <ul>
+    <li>Filas: los 12 meses del año seleccionado (con flechas para cambiar de año).</li>
+    <li>Columnas: importe y estado («Pagado» o «Debe») de cada suministro configurado, «Facturas (pagado)», «Cobrado», «Recibido» y «Diferencia».</li>
+    <li>Totales anuales por suministro, total de facturas del año, total cobrado, total recibido y diferencia anual.</li>
+    <li>Al pulsar un mes se selecciona para descargar su PDF.</li>
+  </ul>
+  <p>Cálculos:</p>
+  <ul>
+    <li><strong>Total facturas (pagado):</strong> suma de las facturas reales del mes (lo que paga la propietaria a las compañías).</li>
+    <li><strong>Cobrado:</strong> lo que se repercute a los inquilinos. En reparto por habitaciones, la suma de los suministros mensuales de las fichas <strong>actuales</strong> de las habitaciones. En reparto único, la suma de los importes a cobrar de las facturas del mes (el importe de la factura si no se indicó otro).</li>
+    <li><strong>Recibido:</strong> lo que ya han ingresado los inquilinos. En reparto por habitaciones coincide con lo cobrado (va en el recibo de alquiler). En reparto único, la suma de los importes a cobrar de las facturas con fecha de pago.</li>
+    <li><strong>Diferencia:</strong> recibido − pagado en facturas. Si es negativa se muestra en rojo (se paga más de lo que se recibe); si es positiva se muestra con «+».</li>
+    <li>En reparto por habitaciones el «cobrado» es una estimación con la configuración actual de las habitaciones, no un histórico de los recibos emitidos.</li>
+  </ul>
+
+  <h3 id="s9-5">9.5 PDF del resumen mensual</h3>
+  <p>Se puede descargar el resumen del mes seleccionado si hay al menos una factura ese mes. Incluye:</p>
+  <ul>
+    <li>Título «AGUA, LUZ, GAS, INTERNET Y COMUNIDAD · RESUMEN MENSUAL», mes y año.</li>
+    <li>Datos del arrendador/a y de la vivienda o garaje.</li>
+    <li>Tabla de facturas: suministro, proveedor, fecha de cargo, fecha de notificación, fecha de pago, estado (Pagado o Debe) e importe.</li>
+    <li>Suministros sin factura registrada, indicados como tal.</li>
+    <li>Total de facturas (pagado).</li>
+    <li>Bloque de cobro:
+      <ul>
+        <li>Reparto único: suministro, concepto, estado e importe a cobrar; total repercutido, recibido de los inquilinos y pendiente de cobro.</li>
+        <li>Reparto por habitaciones: habitación, inquilino/a y suministros que se cobran; total cobrado.</li>
+      </ul>
+    </li>
+    <li>Diferencia (recibido − pagado) destacada y nota explicativa según el reparto.</li>
+    <li>Numeración de páginas si ocupa varias.</li>
+  </ul>
+  <p>Nombre del archivo: <code>AAAA MM Suministros &lt;propiedad&gt;.pdf</code>.</p>
+
+  <h3 id="s9-6">9.6 Reglas de negocio de suministros</h3>
+  <ol>
+    <li>Las casas pueden gestionar agua, luz, gas, internet y comunidad.</li>
+    <li>Los garajes solo pueden gestionar comunidad.</li>
+    <li>Solo se registran facturas de los suministros configurados.</li>
+    <li>Una factura por propiedad, suministro, año y mes; guardar de nuevo actualiza la existente.</li>
+    <li>El importe de la factura y el importe a cobrar no pueden ser negativos.</li>
+    <li>Una factura está «Pagado» si tiene fecha de pago del inquilino; si no, «Debe».</li>
+    <li>Marcar pagado pone la fecha de hoy; deshacer el pago la deja vacía.</li>
+    <li>En reparto por habitaciones, cobrado y recibido son la suma de la parte fija de suministros de las fichas de habitaciones.</li>
+    <li>En reparto único, se repercute el importe de cada factura (o el importe a cobrar indicado) y se recibe cuando tiene fecha de pago.</li>
+    <li>La diferencia es recibido − pagado en facturas; una diferencia negativa significa que se paga más de lo que se recibe.</li>
+    <li>El resumen es informativo: no modifica automáticamente recibos, rentas ni fichas de habitaciones.</li>
+    <li>Las facturas de suministros no generan recibos de alquiler.</li>
+  </ol>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s10">
+  <h2>10. Plaza de garaje</h2>
+
+  <h3 id="s10-1">10.1 Acceso y ficha de la plaza</h3>
+  <ul>
+    <li>Al abrir una propiedad de tipo garaje se muestra su <strong>menú</strong>: Contrato, Pagos y recibos, Comunidad, Rendimiento y Editar datos de la propiedad.</li>
+    <li>La ficha de la plaza (al crearla o en «Editar datos de la propiedad») guarda: nombre y dirección, <strong>inquilino/a</strong> (nombre, DNI/NIE, dirección y teléfono; <strong>sin matrícula</strong>), <strong>precio mensual</strong>, <strong>IPC aplicado (%)</strong>, <strong>deuda que venía de antes</strong> y la casilla «Esta plaza tiene gastos de comunidad».</li>
+    <li>Los datos del inquilino salen en el contrato, en el recibo, en la tabla de pagos, en la ficha y en el listado de propiedades.</li>
+    <li>«Pagos y recibos» tiene tres pestañas: <strong>Emitir recibo</strong>, <strong>Tabla de pagos</strong> y <strong>Recibos emitidos</strong> (con el número de recibos entre paréntesis).</li>
+    <li>«Comunidad» abre la gestión de facturas de comunidad de la plaza (sección 9).</li>
+  </ul>
+
+  <h3 id="s10-2">10.2 Emitir recibo</h3>
+  <p>Datos:</p>
+  <ul>
+    <li><strong>Inquilino/a:</strong> nombre, DNI/NIE, dirección y teléfono. Se rellenan solos desde la ficha de la plaza, pero se pueden cambiar para ese recibo. Se guardan dentro del recibo, de modo que los recibos antiguos conservan al inquilino de su mes aunque luego cambie.</li>
+    <li><strong>Fecha de pago:</strong> al elegirla, se rellenan mes y año.</li>
+    <li><strong>Mes y año:</strong> se pueden cambiar manualmente.</li>
+    <li><strong>Precio mensual (€):</strong> obligatorio, no negativo; se rellena con el de la ficha.</li>
+    <li><strong>IPC aplicado (%):</strong> opcional, por defecto 0 (o el de la ficha), no negativo.</li>
+    <li><strong>Cantidad ingresada (€, opcional):</strong> si se deja vacía se toma el total del recibo; si es menor, se guarda como pago parcial y se indica lo que falta (o lo que sobra).</li>
+    <li><strong>Concepto fijo:</strong> «Alquiler de plaza de garaje».</li>
+  </ul>
+  <p>Cálculo:</p>
+  <ul>
+    <li>Total = precio + (precio × IPC / 100), redondeado a dos decimales.</li>
+    <li>Se muestra el total en euros y en letras. El IPC se calcula sobre el precio mensual.</li>
+    <li>Si la cantidad ingresada no coincide con el total, se muestra «Ingresado» y lo que «Falta» o «Sobra».</li>
+  </ul>
+  <p>Reglas:</p>
+  <ul>
+    <li>Solo puede haber <strong>un recibo por plaza, año y mes</strong>.</li>
+    <li>Si ya existe, se muestra un error y se indica que hay que eliminarlo o deshacer el pago antes de emitir otro.</li>
+    <li>Al guardar, el mes queda pagado (con la cantidad ingresada) y se descarga el PDF. Si el PDF falla, el recibo queda guardado y se puede descargar después.</li>
+    <li>Si falta el nombre del arrendador en «Mis datos», se muestra un aviso.</li>
+    <li>El pago se puede deshacer o completar después desde «Recibos emitidos».</li>
+  </ul>
+
+  <h3 id="s10-3">10.3 Tabla de pagos del garaje</h3>
+  <p>Pestaña <strong>Tabla de pagos</strong>: tabla tipo hoja de cálculo, <strong>solo de consulta</strong> (no hay que pulsar meses ni marcar casillas). Navegación por años con flechas (←, Este año, →).</p>
+  <p>Columnas:</p>
+  <ul>
+    <li><strong>Mes.</strong></li>
+    <li><strong>€ alquiler:</strong> renta total de ese mes (precio + IPC del recibo de ese mes; si no hay recibo, la última renta conocida: la del último recibo anterior o, si aún no hay recibos, precio + IPC de la ficha).</li>
+    <li><strong>Fecha del ingreso:</strong> fecha de pago del recibo, o «—» si no hay recibo.</li>
+    <li><strong>Del mes de:</strong> nombre del mes, con «(parcial)» si se ingresó algo pero menos que la renta, o «+ atrasos» si se ingresó más que la renta habiendo deuda anterior.</li>
+    <li><strong>Inquilino/a:</strong> el guardado en el recibo de ese mes o, si no hay recibo, el de la ficha de la plaza.</li>
+    <li><strong>Cantidad ingresada €:</strong> lo ingresado según el recibo (si no consta, el total del recibo); «—» si no hay recibo o es 0.</li>
+    <li><strong>Falta:</strong> lo que quedó sin pagar de ese mes (renta − ingresado, nunca negativo).</li>
+    <li><strong>Debe Total:</strong> deuda acumulada hasta ese mes.</li>
+  </ul>
+  <p>Al pie se muestran los totales del año: total de renta, total ingresado, total que falta y deuda final; también se indica la deuda que venía de antes y se avisa si queda deuda pendiente.</p>
+  <p>Cálculo de la deuda y meses que se deben:</p>
+  <ul>
+    <li>La deuda empieza en la <strong>deuda inicial</strong> de la ficha y se arrastra mes a mes: deuda nueva = deuda anterior + renta − ingresado (nunca por debajo de 0; si se ingresó de más, el exceso reduce la deuda anterior).</li>
+    <li>La deuda se arrastra también entre años con actividad.</li>
+    <li>Solo cuentan los meses que ya se deben: desde enero (o desde el alta de la plaza o su primer recibo, si es posterior) hasta el <strong>mes actual</strong> en el año en curso, o hasta diciembre en años pasados. En años futuros no se debe ningún mes salvo que ya exista un recibo de ese mes.</li>
+    <li>Los meses ya transcurridos sin recibo cuentan como pendientes a la última renta conocida.</li>
+    <li>Un recibo con cantidad ingresada 0 (pago deshecho) sigue existiendo, pero el mes vuelve a quedar pendiente.</li>
+    <li>Al emitir un recibo con fecha de pago, ese mes queda pagado por la cantidad ingresada (total si no se indicó otra).</li>
+  </ul>
+
+  <h3 id="s10-4">10.4 Recibos emitidos</h3>
+  <ul>
+    <li>Se ordenan del más reciente al más antiguo.</li>
+    <li>Cada uno muestra mes y año, total, si el pago fue parcial (pagado y lo que falta), inquilino/a con DNI, precio, IPC, fecha de pago y el aviso «PENDIENTE (pago deshecho)» cuando la cantidad ingresada es 0.</li>
+    <li><strong>PDF:</strong> descarga de nuevo el recibo.</li>
+    <li><strong>Deshacer pago:</strong> pide confirmación; el recibo se conserva con cantidad ingresada 0 y el mes vuelve a quedar pendiente en la tabla. Se puede deshacer un pago parcial o completo.</li>
+    <li><strong>Marcar pagado:</strong> aparece cuando el pago está deshecho; pone la cantidad ingresada igual al total del recibo.</li>
+    <li><strong>Eliminar:</strong> pide confirmación; borra el recibo y el mes queda pendiente en la tabla. Después se puede emitir otro recibo para ese mes.</li>
+  </ul>
+
+  <h3 id="s10-5">10.5 PDF del recibo de garaje</h3>
+  <ul>
+    <li>Título «RECIBO DE ALQUILER · PLAZA DE GARAJE», mes y año.</li>
+    <li>Datos del arrendador/a: nombre, DNI, dirección y teléfono.</li>
+    <li>Datos del inquilino/a: nombre, DNI, dirección y teléfono.</li>
+    <li>Datos del inmueble: nombre de la plaza y dirección.</li>
+    <li>Concepto y periodo: del día 1 al último día del mes.</li>
+    <li>Precio mensual, IPC aplicado, total del mes, cantidad ingresada y, si es menor que el total, pendiente; total en letras.</li>
+    <li>Método de pago: transferencia bancaria; IBAN si está configurado.</li>
+    <li>Fecha de pago y líneas de firma del arrendador/a y del arrendatario/a.</li>
+  </ul>
+  <p>Nombre del archivo: <code>AAAA MM Alquiler Plaza de garaje &lt;nombre&gt;.pdf</code>.</p>
+
+  <h3 id="s10-6">10.6 Reglas de negocio del garaje</h3>
+  <ol>
+    <li>Un garaje no tiene habitaciones ni suministros de agua, luz, gas o internet; sí puede tener comunidad.</li>
+    <li>Solo puede haber un recibo por garaje, año y mes.</li>
+    <li>El total se calcula con precio + IPC, redondeado a dos decimales.</li>
+    <li>El IPC se aplica en el recibo y, para los meses sin recibo, se usa el IPC del último recibo o el de la ficha; la app no modifica sola el precio de la ficha.</li>
+    <li>Cada recibo guarda el inquilino de ese mes (nombre, DNI, dirección y teléfono) y la cantidad ingresada.</li>
+    <li>Al emitir un recibo con fecha de pago, el mes queda pagado por la cantidad ingresada; si es menor que el total, es un pago parcial.</li>
+    <li>Se puede deshacer el pago (cantidad ingresada 0; el mes queda pendiente), volver a marcarlo como pagado o eliminar el recibo.</li>
+    <li>La tabla de pagos es solo de consulta y muestra meses debidos, no futuros (salvo que ya tengan recibo).</li>
+    <li>La deuda se arrastra entre meses y años y nunca es negativa.</li>
+    <li>El recibo de garaje puede mostrar el IBAN del arrendador.</li>
+  </ol>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s18">
+  <h2>11. Rendimiento (ingresos − gastos)</h2>
+  <p>Disponible en <strong>todas las propiedades</strong> (casas y garajes) desde la opción <strong>Rendimiento</strong> de su menú. Muestra el resultado del año elegido (con flechas para cambiar de año).</p>
+
+  <h3 id="s18-1">11.1 Ingresos</h3>
+  <ul>
+    <li><strong>Casas con reparto por habitaciones:</strong> suma de renta + suministros de los <strong>recibos de alquiler emitidos</strong> en el año de esa propiedad (los anulados no cuentan). Los suministros ya van incluidos en el recibo, así que no se suman otra vez.</li>
+    <li><strong>Casas con inquilino único</strong> (sin reparto): lo anterior más las <strong>facturas de suministros y comunidad del año que tienen fecha de pago</strong>, por el importe a cobrar (o el importe de la factura si no se indicó otro).</li>
+    <li><strong>Garajes:</strong> suma de las <strong>cantidades ingresadas</strong> de los recibos de alquiler de la plaza emitidos en el año (la cantidad ingresada guardada en el recibo o, si no consta, su total).</li>
+  </ul>
+
+  <h3 id="s18-2">11.2 Gastos</h3>
+  <p>Tipos de gasto (con su nombre en pantalla):</p>
+  <ul>
+    <li><strong>IBI.</strong></li>
+    <li><strong>Cuota de comunidad</strong> (también las cuotas extraordinarias).</li>
+    <li><strong>Reparaciones y arreglos.</strong></li>
+    <li><strong>Máquinas o útiles nuevos.</strong></li>
+    <li><strong>Seguros.</strong></li>
+    <li><strong>Otros.</strong></li>
+  </ul>
+  <p>Cada gasto guarda: propiedad, tipo, descripción o concepto (opcional; si se deja vacía se usa el nombre del tipo), importe, fecha (AAAA-MM-DD), año y mes (se derivan de la fecha) y nota opcional.</p>
+  <p>Se pueden apuntar gastos nuevos, editarlos y eliminarlos (con confirmación). Los gastos se guardan en el almacén local de gastos, se incluyen en las copias de seguridad y se borran en cascada al eliminar la propiedad.</p>
+
+  <h3 id="s18-3">11.3 Pantalla</h3>
+  <ul>
+    <li><strong>Tarjetas:</strong> Ingresos por alquiler, Ingresos por suministros (solo si es mayor que 0), Total ingresos, Total gastos y Resultado (ingresos − gastos), destacado en verde o en rojo según el signo.</li>
+    <li><strong>Tabla «Gastos por concepto»:</strong> una fila con el total de cada tipo de gasto y el total del año.</li>
+    <li><strong>Lista «Gastos del año»:</strong> cada gasto con su concepto, importe, tipo, fecha y nota, con botones Editar y Eliminar.</li>
+    <li><strong>Formulario «Apuntar un gasto» / «Editar gasto»:</strong> concepto del gasto (lista de tipos), fecha, descripción opcional, importe (€) y nota opcional. El botón «Añadir gasto» se desactiva mientras falten la fecha o el importe.</li>
+    <li>Una nota al pie de las tarjetas explica de dónde salen los ingresos según el tipo de propiedad y el reparto de suministros.</li>
+  </ul>
+
+  <h3 id="s18-4">11.4 Reglas de negocio del rendimiento</h3>
+  <ol>
+    <li>Un gasto pertenece a una propiedad.</li>
+    <li>El tipo de gasto debe ser uno de los seis válidos.</li>
+    <li>El importe no puede ser negativo y la fecha debe ser válida.</li>
+    <li>El resultado es total de ingresos − total de gastos del año elegido.</li>
+    <li>Los ingresos de una casa salen de los recibos de alquiler emitidos en el año (no de la cuadrícula de pagos).</li>
+    <li>En casas con inquilino único se suman además las facturas de suministros con fecha de pago; en casas con reparto por habitaciones no se suman dos veces.</li>
+    <li>En garajes, los ingresos son las cantidades ingresadas de sus recibos.</li>
+    <li>Los gastos se agrupan por tipo y año según la fecha del gasto.</li>
+    <li>El rendimiento es por propiedad; no hay un total conjunto de todas las propiedades.</li>
+  </ol>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s11">
+  <h2>12. Datos de ejemplo</h2>
+  <ul>
+    <li>Solo aparece el botón <strong>«Cargar datos de ejemplo»</strong> cuando la app no tiene propiedades.</li>
+    <li>Sirve para probar la app o para una demo pública.</li>
+    <li>Carga una casa de ejemplo con dos habitaciones, un garaje de ejemplo con su inquilino, perfil de ejemplo, varios recibos, pagos, facturas de suministros (con estados «Debe» y «Pagado»), contratos guardados y gastos.</li>
+    <li><strong>Sustituye los datos actuales</strong> por los de ejemplo.</li>
+    <li>Marca la copia como hecha para que no aparezca el aviso de copia.</li>
+    <li>Los datos son ficticios.</li>
+  </ul>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s12">
+  <h2>13. Migración desde la versión anterior con Supabase</h2>
+  <p>Aunque la app ya no usa Supabase, existe un proceso de migración para quien venía de la versión antigua:</p>
+  <ol>
+    <li>Reanudar el proyecto de Supabase si estaba pausado.</li>
+    <li>Ejecutar el script de exportación.</li>
+    <li>El script pide el correo y la contraseña de la cuenta antigua.</li>
+    <li>Descarga los datos y genera un archivo con el mismo formato que una copia de seguridad.</li>
+    <li>En la app nueva: «Mis datos» → «Importar copia».</li>
+    <li>Comprobar propiedades, habitaciones, recibos, pagos, garajes, facturas, contratos y gastos.</li>
+    <li>Cuando todo esté correcto, se puede borrar el proyecto de Supabase.</li>
+  </ol>
+  <p class="aviso">El archivo generado contiene datos personales y no debe subirse a GitHub.</p>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s13">
+  <h2>14. Reglas de negocio transversales</h2>
+  <div class="tabla-scroll">
+  <table>
+    <thead><tr><th>Nº</th><th>Regla</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Una propiedad es de tipo casa o garaje; el tipo no se puede cambiar después.</td></tr>
+      <tr><td>2</td><td>El nombre de la propiedad es obligatorio.</td></tr>
+      <tr><td>3</td><td>Las casas tienen habitaciones, recibos de alquiler, cuadrícula y tabla de pagos del piso, suministros, contrato de habitación y rendimiento.</td></tr>
+      <tr><td>4</td><td>Los garajes tienen ficha con inquilino, precio, IPC y deuda inicial, recibos de garaje, tabla de pagos propia, comunidad, contrato de plaza y rendimiento; no tienen habitaciones, agua, luz, gas ni internet.</td></tr>
+      <tr><td>5</td><td>El número de habitación es único dentro de la propiedad.</td></tr>
+      <tr><td>6</td><td>Número, inquilino y renta de la habitación son obligatorios.</td></tr>
+      <tr><td>7</td><td>Renta y suministros no pueden ser negativos.</td></tr>
+      <tr><td>8</td><td>Los recibos guardan una copia de los datos del inquilino, habitación e importes.</td></tr>
+      <tr><td>9</td><td>Editar una habitación no cambia recibos ya emitidos.</td></tr>
+      <tr><td>10</td><td>Solo hay un recibo emitido por habitación, año y mes.</td></tr>
+      <tr><td>11</td><td>Un recibo anulado no bloquea emitir otro.</td></tr>
+      <tr><td>12</td><td>No se puede desanular un recibo si hay otro emitido del mismo mes.</td></tr>
+      <tr><td>13</td><td>Solo se pueden ocultar recibos anulados.</td></tr>
+      <tr><td>14</td><td>El borrado definitivo de un recibo solo se ofrece para anulados y ocultos.</td></tr>
+      <tr><td>15</td><td>La numeración es AAAA-NNNN, correlativa por año y global para todas las propiedades.</td></tr>
+      <tr><td>16</td><td>Emitir un recibo marca el pago como realizado, pero se puede desmarcar.</td></tr>
+      <tr><td>17</td><td>Anular o borrar un recibo no desmarca el pago automáticamente.</td></tr>
+      <tr><td>18</td><td>Solo hay un pago por habitación, año y mes; es pagado o pendiente.</td></tr>
+      <tr><td>19</td><td>Si no hay marca de pago, se considera pagado cuando hay un recibo emitido de ese mes.</td></tr>
+      <tr><td>20</td><td>La tabla de pagos del piso es solo de lectura: esperado = renta + suministros de las habitaciones; recibido = lo pagado; pendiente = esperado − recibido.</td></tr>
+      <tr><td>21</td><td>Solo hay un recibo de garaje por plaza, año y mes.</td></tr>
+      <tr><td>22</td><td>El total de garaje es precio + IPC, redondeado a dos decimales.</td></tr>
+      <tr><td>23</td><td>Cada recibo de garaje guarda el inquilino de ese mes y la cantidad ingresada (el total si no se indica).</td></tr>
+      <tr><td>24</td><td>En la tabla de garaje, un mes está pagado si su recibo tiene cantidad ingresada mayor que 0; con cantidad 0 (pago deshecho) queda pendiente.</td></tr>
+      <tr><td>25</td><td>La deuda del garaje = deuda inicial + rentas debidas − ingresos, nunca negativa; se arrastra entre meses y años.</td></tr>
+      <tr><td>26</td><td>En la tabla de garaje solo cuentan los meses ya debidos: hasta el mes actual en el año en curso, hasta diciembre en años pasados y ninguno en años futuros salvo que ya haya recibo.</td></tr>
+      <tr><td>27</td><td>Sin recibo, la renta de un mes del garaje es la del último recibo anterior o, si no hay, precio + IPC de la ficha.</td></tr>
+      <tr><td>28</td><td>Un garaje puede tener comunidad (con reparto único); no agua, luz, gas ni internet.</td></tr>
+      <tr><td>29</td><td>Solo hay una factura por propiedad, suministro, año y mes; guardar actualiza.</td></tr>
+      <tr><td>30</td><td>Solo se pueden registrar facturas de suministros configurados.</td></tr>
+      <tr><td>31</td><td>Una factura está «Pagado» si tiene fecha de pago del inquilino y «Debe» si no.</td></tr>
+      <tr><td>32</td><td>Marcar pagado guarda la fecha de hoy; deshacer el pago la deja vacía.</td></tr>
+      <tr><td>33</td><td>En reparto único se repercute el importe de la factura (o el importe a cobrar indicado) y se recibe cuando tiene fecha de pago.</td></tr>
+      <tr><td>34</td><td>En reparto por habitaciones, cobrado y recibido son la suma de la parte fija de suministros de las habitaciones.</td></tr>
+      <tr><td>35</td><td>La diferencia de suministros es recibido − pagado en facturas.</td></tr>
+      <tr><td>36</td><td>El resumen de suministros no modifica recibos ni fichas; las facturas de suministros no generan recibos de alquiler.</td></tr>
+      <tr><td>37</td><td>Borrar una propiedad borra en cascada todo lo suyo: habitaciones, recibos, pagos, facturas, contratos y gastos.</td></tr>
+      <tr><td>38</td><td>Borrar una habitación conserva sus recibos sin vínculo y borra sus pagos.</td></tr>
+      <tr><td>39</td><td>El contrato exige unos datos mínimos y no se puede descargar si faltan.</td></tr>
+      <tr><td>40</td><td>Al descargar un contrato se guarda una instantánea en el historial; si se edita un contrato cargado, se actualiza el mismo registro.</td></tr>
+      <tr><td>41</td><td>Un contrato guardado es independiente de los cambios posteriores en la propiedad, el inquilino o la renta.</td></tr>
+      <tr><td>42</td><td>Un gasto pertenece a una propiedad, tiene un tipo válido, una fecha válida y un importe no negativo.</td></tr>
+      <tr><td>43</td><td>El rendimiento es ingresos del año − gastos del año: en casas, recibos de alquiler emitidos (más suministros con fecha de pago si el reparto es único); en garajes, cantidades ingresadas de sus recibos.</td></tr>
+      <tr><td>44</td><td>Las copias (versión 2) incluyen todos los datos menos el PIN; las copias de la versión 1 se importan completándose con contratos y gastos vacíos.</td></tr>
+      <tr><td>45</td><td>Importar una copia reemplaza todos los datos; si es inválida, no toca nada.</td></tr>
+      <tr><td>46</td><td>El aviso de copia aparece si hay propiedades y nunca se exportó o han pasado más de 30 días.</td></tr>
+      <tr><td>47</td><td>Borrar todos los datos mantiene el PIN.</td></tr>
+      <tr><td>48</td><td>El PIN tiene entre 4 y 8 dígitos, no se puede recuperar y no cifra los datos.</td></tr>
+      <tr><td>49</td><td>Los datos son independientes por dispositivo, navegador y dirección de la app.</td></tr>
+      <tr><td>50</td><td>No hay sincronización automática entre dispositivos ni entre personas.</td></tr>
+      <tr><td>51</td><td>La app funciona sin conexión una vez cargada, se puede instalar y la interfaz es adaptable al móvil.</td></tr>
+      <tr><td>52</td><td>Los datos de ejemplo sustituyen los datos actuales.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s14">
+  <h2>15. Validaciones por formulario</h2>
+  <div class="tabla-scroll">
+  <table>
+    <thead><tr><th>Formulario</th><th>Obligatorio</th><th>Reglas adicionales</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Propiedad</strong></td><td>Tipo y nombre</td><td>El tipo no se cambia al editar; dirección opcional. En garaje, precio, IPC y deuda ≥ 0. En casa, reparto de suministros.</td></tr>
+      <tr><td><strong>Habitación</strong></td><td>Número, inquilino y renta</td><td>Número único por propiedad; renta y suministros ≥ 0.</td></tr>
+      <tr><td><strong>Recibo de habitación</strong></td><td>Habitación, fecha, mes, año y renta</td><td>Suministros opcionales; importes ≥ 0; un emitido por habitación/mes/año.</td></tr>
+      <tr><td><strong>Pago</strong></td><td>Habitación, año y mes</td><td>Solo pagado/pendiente; sin importes.</td></tr>
+      <tr><td><strong>Recibo de garaje</strong></td><td>Fecha, mes, año y precio</td><td>IPC y cantidad ingresada opcionales; importes ≥ 0; uno por plaza/mes/año; la cantidad ingresada vacía equivale al total.</td></tr>
+      <tr><td><strong>Factura de suministro</strong></td><td>Suministro, mes, año e importe</td><td>Importe e importe a cobrar ≥ 0; una por propiedad/suministro/mes/año; fechas de cargo, notificación y pago opcionales.</td></tr>
+      <tr><td><strong>Contrato</strong></td><td>Datos del arrendador (nombre, DNI, dirección, teléfono, IBAN y banco), calle y municipio, fecha, tratamiento, nombre, nacionalidad, DNI, inicio, fin, fecha de reserva y renta &gt; 0; en casa, además, número de habitación</td><td>No valida formatos ni orden de fechas; en garaje el IPC es opcional.</td></tr>
+      <tr><td><strong>Contrato guardado</strong></td><td>Propiedad, tipo (habitación o garaje), fechas y nombre del inquilino/a</td><td>Renta ≥ 0; se crea o actualiza al descargar el contrato.</td></tr>
+      <tr><td><strong>Gasto</strong></td><td>Propiedad, tipo, fecha e importe</td><td>Importe ≥ 0; fecha AAAA-MM-DD válida; concepto opcional (por defecto, el nombre del tipo).</td></tr>
+      <tr><td><strong>PIN</strong></td><td>4–8 dígitos</td><td>Confirmación; PIN actual para cambiar o quitar; nuevo distinto.</td></tr>
+      <tr><td><strong>Importar copia</strong></td><td>Archivo JSON válido</td><td>Debe ser de esta app, versión compatible (1 o 2) y datos correctos.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s15">
+  <h2>16. Flujos de uso típicos</h2>
+
+  <h3 id="s15-1">16.1 Puesta en marcha</h3>
+  <ol>
+    <li>Abrir la app.</li>
+    <li>Rellenar «Mis datos» con nombre, DNI, dirección, teléfono, IBAN y banco.</li>
+    <li>Crear la primera propiedad: casa o garaje.</li>
+    <li>Si es una casa, añadir habitaciones con sus inquilinos y rentas y elegir el reparto de suministros.</li>
+    <li>Si es un garaje, completar en su ficha el inquilino/a, el precio, el IPC y la deuda inicial.</li>
+    <li>Opcional: activar PIN.</li>
+    <li>Exportar una primera copia de seguridad.</li>
+  </ol>
+
+  <h3 id="s15-2">16.2 Alta de una casa y sus habitaciones</h3>
+  <ol>
+    <li>Crear propiedad de tipo casa y elegir si los suministros se reparten por habitaciones o los paga un único inquilino.</li>
+    <li>Abrir «Pagos y suministros» → «Habitaciones».</li>
+    <li>Añadir cada habitación: número, descripción, renta, suministros y datos del inquilino.</li>
+    <li>En «Suministros → Configuración», marcar agua, luz, gas, internet o comunidad según corresponda.</li>
+  </ol>
+
+  <h3 id="s15-3">16.3 Emitir el recibo mensual</h3>
+  <ol>
+    <li>Abrir la casa.</li>
+    <li>Entrar en «Pagos y suministros» → «Recibos».</li>
+    <li>Elegir habitación.</li>
+    <li>Elegir fecha de pago.</li>
+    <li>Revisar mes, año, renta y suministros.</li>
+    <li>Pulsar «Descargar recibo PDF».</li>
+    <li>El recibo queda en el historial y el mes se marca como pagado.</li>
+  </ol>
+
+  <h3 id="s15-4">16.4 Corregir un recibo</h3>
+  <ol>
+    <li>Ir a «Historial».</li>
+    <li>Anular el recibo equivocado.</li>
+    <li>Emitir uno nuevo para el mismo mes.</li>
+    <li>Si se quiere borrar definitivamente el antiguo: anularlo, quitarlo de la lista, «Mostrar quitados» y «Eliminar permanentemente».</li>
+  </ol>
+
+  <h3 id="s15-5">16.5 Controlar los pagos del piso</h3>
+  <ol>
+    <li>Ir a «Pagos y suministros» → «Pagos».</li>
+    <li>Elegir el año.</li>
+    <li>Pulsar la casilla de la habitación y mes: ✓ = pagado; vacío = pendiente.</li>
+    <li>Consultar debajo la «Tabla de pagos del piso» (esperado, recibido y pendiente por mes).</li>
+    <li>Pulsar la cabecera de un mes para ver los recibos de ese mes.</li>
+  </ol>
+
+  <h3 id="s15-6">16.6 Generar y guardar un contrato</h3>
+  <ol>
+    <li>Abrir la propiedad.</li>
+    <li>Entrar en «Contrato» (es la primera opción del menú).</li>
+    <li>En una casa, elegir una habitación o rellenar a mano; en un garaje, revisar los datos que se cargan de la ficha.</li>
+    <li>Completar fecha, duración, renta o precio, servicios, reserva e inventario (solo casas).</li>
+    <li>Revisar los avisos de datos que faltan.</li>
+    <li>Pulsar «Descargar contrato PDF»: se descarga y se guarda en «Contratos guardados».</li>
+    <li>Para corregirlo más tarde: «Contratos guardados» → «Cargar» → modificar → «Actualizar contrato guardado y descargar PDF». Para uno nuevo sin tocar el guardado: «Nuevo contrato».</li>
+  </ol>
+
+  <h3 id="s15-7">16.7 Registrar suministros y su cobro</h3>
+  <ol>
+    <li>Abrir la casa (o el garaje) y entrar en «Suministros» (o «Comunidad» en un garaje).</li>
+    <li>En «Configuración», marcar los suministros que se gestionan (en garajes, solo comunidad).</li>
+    <li>En «Facturas», elegir suministro, mes y año, e introducir el importe, la compañía y la fecha de cargo en tu cuenta; opcionalmente la fecha de notificación al inquilino y una nota.</li>
+    <li>Al añadir la factura sin fecha de pago queda en estado «Debe». Cuando el inquilino pague, editar la factura y poner la fecha de pago o pulsar «Marcar pagado».</li>
+    <li>Si fue un error, pulsar «Deshacer pago»: vuelve a «Debe».</li>
+    <li>En «Resumen mensual», comparar facturas (pagado), cobrado, recibido y la diferencia; pulsar el mes y descargar el resumen PDF.</li>
+  </ol>
+
+  <h3 id="s15-8">16.8 Emitir un recibo de garaje y controlar su tabla de pagos</h3>
+  <ol>
+    <li>Abrir el garaje y entrar en «Pagos y recibos».</li>
+    <li>En «Emitir recibo», revisar o completar los datos del inquilino/a.</li>
+    <li>Elegir fecha de pago; revisar mes y año.</li>
+    <li>Indicar precio mensual e IPC y, si se ingresó otra cantidad, la cantidad ingresada.</li>
+    <li>Pulsar «Guardar y descargar recibo PDF»: el mes queda pagado (total o parcial) y se descarga el PDF.</li>
+    <li>En «Tabla de pagos», revisar por años la renta de cada mes, lo ingresado, lo que falta y el «Debe Total» acumulado.</li>
+    <li>En «Recibos emitidos», descargar de nuevo el PDF, deshacer el pago (el mes vuelve a quedar pendiente), marcarlo como pagado de nuevo o eliminar el recibo.</li>
+  </ol>
+
+  <h3 id="s15-9">16.9 Apuntar gastos y ver el rendimiento</h3>
+  <ol>
+    <li>Abrir la propiedad y entrar en «Rendimiento».</li>
+    <li>Elegir el año con las flechas.</li>
+    <li>En «Apuntar un gasto», elegir el concepto (IBI, comunidad, reparaciones, máquinas o útiles nuevos, seguros u otros), la fecha y el importe; opcionalmente añadir descripción y nota.</li>
+    <li>Pulsar «Añadir gasto».</li>
+    <li>Revisar las tarjetas (ingresos, gastos y resultado) y la tabla de gastos por concepto. Editar o eliminar gastos desde la lista.</li>
+  </ol>
+
+  <h3 id="s15-10">16.10 Copia y cambio de dispositivo</h3>
+  <ol>
+    <li>En el dispositivo antiguo: «Mis datos» → «Exportar copia».</li>
+    <li>Guardar el archivo en un lugar seguro.</li>
+    <li>En el dispositivo nuevo: abrir la app → «Mis datos» → «Importar copia».</li>
+    <li>Elegir el archivo (también vale una copia de la versión anterior).</li>
+    <li>Comprobar que todo está correcto.</li>
+    <li>Exportar una copia nueva en el dispositivo nuevo.</li>
+  </ol>
+
+  <h3 id="s15-11">16.11 Compartir datos con otra persona</h3>
+  <ul>
+    <li>No hay sincronización.</li>
+    <li>Se puede enviar el archivo de copia y que la otra persona lo importe.</li>
+    <li>Esa copia es una «foto»: los cambios posteriores no se transmiten solos.</li>
+    <li>Si la otra persona modifica sus datos, no vuelven al dispositivo original.</li>
+  </ul>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s16">
+  <h2>17. Lo que la app no hace</h2>
+  <ul>
+    <li>No tiene cuentas de usuario, login ni contraseña de cuenta.</li>
+    <li>No guarda datos en la nube ni sincroniza dispositivos.</li>
+    <li>No envía recibos por email ni WhatsApp.</li>
+    <li>No firma digitalmente los PDF.</li>
+    <li>No genera recibos mensuales en lote.</li>
+    <li>No permite editar un recibo de habitación ya emitido; hay que anular y reemitir. Los recibos de garaje sí se pueden corregir (importes, fecha, inquilino) y deshacer su pago.</li>
+    <li>En las casas no hay pagos parciales: la cuadrícula es pagado o pendiente (los pagos parciales y la deuda acumulada existen en la tabla de garaje).</li>
+    <li>No tiene un informe global conjunto de todas las propiedades: el rendimiento es por propiedad.</li>
+    <li>No exporta a Excel/CSV; solo JSON de copia y PDF.</li>
+    <li>No permite personalizar las cláusulas del contrato.</li>
+    <li>No valida DNI, IBAN, teléfono ni códigos postales.</li>
+    <li>No comprueba que la fecha de fin del contrato sea posterior a la de inicio.</li>
+    <li>No modifica automáticamente el precio de la ficha del garaje al aplicar el IPC: la tabla usa el IPC del recibo (o de la ficha para meses sin recibo) para calcular la renta, pero el precio de la ficha es manual.</li>
+    <li>No repercute automáticamente las facturas reales en los recibos de habitación; en reparto único el cobro se refleja en la tabla de suministros, no en un recibo de alquiler.</li>
+    <li>No envía avisos de vencimiento ni recordatorios de cobro.</li>
+    <li>No tiene historial de cambios ni auditoría (salvo las instantáneas de contratos guardados y los recibos emitidos).</li>
+    <li>No tiene adjuntos, fotos ni documentos.</li>
+    <li>No es multiusuario.</li>
+    <li>No cifra el almacenamiento local; el PIN es solo una barrera.</li>
+    <li>No recupera el PIN si se olvida.</li>
+  </ul>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+<section id="s17">
+  <h2>18. Resumen en una frase</h2>
+  <p>La app permite a una persona arrendadora <strong>llevar sus casas y garajes de forma totalmente local y privada</strong>: contratos en PDF con historial de instantáneas, recibos de alquiler y de garaje con numeración correlativa, cuadrícula y tabla de pagos del piso, tabla de pagos del garaje con IPC y deuda acumulada, facturas de agua, luz, gas, internet y comunidad con estado «Debe» o «Pagado» y diferencia entre lo recibido y lo pagado, rendimiento anual (ingresos − gastos) por propiedad, PIN opcional y copias de seguridad completas compatibles con versiones anteriores.</p>
+  <a class="volver" href="#s1">↑ Volver al índice</a>
+</section>
+
+</main>
+
+<footer>
+  Recibos de alquiler · Análisis funcional · 26/12/2026 · <a href="#s1">Volver al índice</a>
+</footer>
+
+</div>
+</body>
+</html>

@@ -2,23 +2,27 @@ import { useCallback, useEffect, useState } from 'react'
 import { leerUltimaCopia, necesitaCopia } from './lib/copias'
 import {
   leerPerfil, listarPropiedades, listarHabitaciones, listarRecibos, listarPagos,
-  listarRecibosGaraje, listarFacturas,
+  listarRecibosGaraje, listarFacturas, listarContratos, listarGastos,
 } from './lib/datos'
 import { cargarDatosEjemplo } from './lib/ejemplo'
 import { hayPin } from './lib/pin'
-import type { FacturaSuministro, Habitacion, PagoHabitacion, Perfil, Propiedad, Recibo, ReciboGaraje } from './types'
+import type {
+  Contrato, FacturaSuministro, Gasto, Habitacion, PagoHabitacion, Perfil, Propiedad, Recibo, ReciboGaraje,
+} from './types'
 import Bloqueo from './components/Bloqueo'
 import MisDatos from './components/MisDatos'
 import Propiedades from './components/Propiedades'
 import PropiedadForm from './components/PropiedadForm'
 import PropiedadMenu from './components/PropiedadMenu'
 import SeccionRecibos from './components/SeccionRecibos'
-import Contrato from './components/Contrato'
+import ContratoPdf from './components/Contrato'
 import Alg from './components/Alg'
 import PlazaGaraje from './components/PlazaGaraje'
+import Rendimiento from './components/Rendimiento'
 
 const PERFIL_VACIO: Perfil = { nombre: '', dni: '', direccion: '', telefono: '', iban: '', banco: '' }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const SECCIONES_PROPIAS = ['recibos', 'pagos', 'plaza', 'contrato', 'alg', 'comunidad', 'rendimiento', 'editar']
 // La ruta vive en la dirección (#/<propiedad>/<sección>), así funcionan «atrás» y recargar.
 type Ruta = { id: string | null; sec: string }
 function leerRuta(): Ruta {
@@ -32,6 +36,7 @@ export default function App() {
   const [habs, setHabs] = useState<Habitacion[]>([]), [recs, setRecs] = useState<Recibo[]>([])
   const [pagos, setPagos] = useState<PagoHabitacion[]>([]), [recsGaraje, setRecsGaraje] = useState<ReciboGaraje[]>([])
   const [facturasSum, setFacturasSum] = useState<FacturaSuministro[]>([])
+  const [contratos, setContratos] = useState<Contrato[]>([]), [gastos, setGastos] = useState<Gasto[]>([])
   const [err, setErr] = useState('')
   const [ruta, setRuta] = useState<Ruta>(leerRuta)
   // PIN opcional: al abrir la app, si hay PIN configurado, se pide antes de mostrar nada.
@@ -58,10 +63,11 @@ export default function App() {
   }, [])
   const cargarProp = useCallback(async (id: string) => {
     try {
-      const [h, r, pg, rg, fs] = await Promise.all([
-        listarHabitaciones(id), listarRecibos(id), listarPagos(id), listarRecibosGaraje(id), listarFacturas(id)])
+      const [h, r, pg, rg, fs, ct, gs] = await Promise.all([
+        listarHabitaciones(id), listarRecibos(id), listarPagos(id), listarRecibosGaraje(id), listarFacturas(id),
+        listarContratos(id), listarGastos(id)])
       setErr('')
-      setHabs(h); setRecs(r); setPagos(pg); setRecsGaraje(rg); setFacturasSum(fs)
+      setHabs(h); setRecs(r); setPagos(pg); setRecsGaraje(rg); setFacturasSum(fs); setContratos(ct); setGastos(gs)
     } catch (e) {
       setErr('No se pudieron leer los datos de la propiedad: ' + (e as Error).message)
     }
@@ -69,10 +75,12 @@ export default function App() {
   useEffect(() => { void cargarGlobal() }, [cargarGlobal])
   useEffect(() => {
     if (ruta.id) void cargarProp(ruta.id)
-    else { setHabs([]); setRecs([]); setPagos([]); setRecsGaraje([]); setFacturasSum([]) }
+    else { setHabs([]); setRecs([]); setPagos([]); setRecsGaraje([]); setFacturasSum([]); setContratos([]); setGastos([]) }
   }, [ruta.id, cargarProp])
 
   const recargarTodo = async () => { await cargarGlobal(); if (ruta.id) await cargarProp(ruta.id) }
+  // Tras guardar en una sección se recargan los datos de la propiedad y también la ficha (por si cambió su configuración).
+  const refrescar = () => { void recargarTodo() }
   const cargarEjemplo = async () => {
     try { await cargarDatosEjemplo(); setAvisoCerrado(false); await recargarTodo(); ir(null) }
     catch (e) { setErr('No se pudieron cargar los datos de ejemplo: ' + (e as Error).message) }
@@ -82,10 +90,10 @@ export default function App() {
   if (pinActivo && !desbloqueado) return <Bloqueo onDesbloquear={() => setDesbloqueado(true)} />
 
   const p = ruta.id ? props.find(x => x.id === ruta.id) : undefined
-  const abrirPropiedad = async (id: string, tipo?: Propiedad['tipo']) => {
+  const abrirPropiedad = async (id: string) => {
     await cargarGlobal()
-    const t = tipo ?? props.find(x => x.id === id)?.tipo
-    ir(id, t === 'garaje' ? 'plaza' : 'menu')
+    // Primero se muestra el menú de la propiedad: el contrato va primero, después pagos y rendimiento.
+    ir(id, 'menu')
   }
   const soloCasas = <div className="card"><p>Esta sección solo está disponible para casas o viviendas.</p><button onClick={() => ir(p?.id ?? null)}>Volver</button></div>
   let vista
@@ -102,21 +110,25 @@ export default function App() {
   else if (!p) vista = <div className="card"><p>No se encontró esa propiedad.</p><button onClick={() => ir(null)}>Volver a mis propiedades</button></div>
   else vista = (
     <div>
-      <div className="bar"><button onClick={() => ir(null)}>← Propiedades</button>{ruta.sec !== 'menu' && p.tipo !== 'garaje' && <button onClick={() => ir(p.id)}>← {p.nombre}</button>}</div>
+      <div className="bar"><button onClick={() => ir(null)}>← Propiedades</button>{ruta.sec !== 'menu' && <button onClick={() => ir(p.id)}>← {p.nombre}</button>}</div>
       <p />
       {(ruta.sec === 'recibos' || ruta.sec === 'pagos') && (p.tipo === 'casa'
-        ? <SeccionRecibos key={ruta.sec} perfil={perfil} habs={habs} recs={recs} pagos={pagos} propiedadId={p.id}
-            tabInicial={ruta.sec === 'pagos' ? 'pagos' : 'recibos'} onCambio={() => cargarProp(p.id)} />
+        ? <SeccionRecibos key={ruta.sec} perfil={perfil} p={p} habs={habs} recs={recs} pagos={pagos} facturas={facturasSum} propiedadId={p.id}
+            tabInicial={ruta.sec === 'pagos' ? 'pagos' : 'recibos'} onCambio={refrescar} />
         : soloCasas)}
-      {(ruta.sec === 'plaza' || (ruta.sec === 'menu' && p.tipo === 'garaje')) && (p.tipo === 'garaje'
-        ? <PlazaGaraje perfil={perfil} p={p} recibos={recsGaraje} onCambio={() => cargarProp(p.id)} onEditar={() => ir(p.id, 'editar')} />
+      {ruta.sec === 'plaza' && (p.tipo === 'garaje'
+        ? <PlazaGaraje key={p.id} perfil={perfil} p={p} recibos={recsGaraje} onCambio={refrescar} onEditar={() => ir(p.id, 'editar')} />
         : <div className="card"><p>La plaza de garaje solo está disponible para garajes.</p><button onClick={() => ir(p.id)}>Volver</button></div>)}
-      {ruta.sec === 'contrato' && (p.tipo === 'casa' ? <Contrato key={p.id} perfil={perfil} p={p} habs={habs} /> : soloCasas)}
+      {ruta.sec === 'contrato' && <ContratoPdf key={p.id} perfil={perfil} p={p} habs={habs} contratos={contratos} onCambio={() => { void cargarProp(p.id) }} />}
       {ruta.sec === 'alg' && (p.tipo === 'casa'
-        ? <Alg key={p.id} perfil={perfil} p={p} habs={habs} facturas={facturasSum} onGuardado={() => cargarProp(p.id)} />
+        ? <Alg key={p.id} perfil={perfil} p={p} habs={habs} facturas={facturasSum} onGuardado={refrescar} />
         : soloCasas)}
-      {ruta.sec === 'editar' && <PropiedadForm key={p.id} inicial={p} onGuardada={async () => { await recargarTodo(); ir(p.id, p.tipo === 'garaje' ? 'plaza' : 'menu') }} onCancelar={() => ir(p.id, p.tipo === 'garaje' ? 'plaza' : 'menu')} onEliminada={async () => { await cargarGlobal(); ir(null) }} />}
-      {!['recibos', 'pagos', 'plaza', 'contrato', 'alg', 'editar'].includes(ruta.sec) && p.tipo === 'casa' && <PropiedadMenu p={p} onIr={sec => ir(p.id, sec)} />}
+      {ruta.sec === 'comunidad' && (p.tipo === 'garaje'
+        ? <Alg key={p.id} perfil={perfil} p={p} habs={habs} facturas={facturasSum} onGuardado={refrescar} soloComunidad />
+        : <div className="card"><p>La comunidad de las casas se gestiona en «Pagos y suministros → Suministros».</p><button onClick={() => ir(p.id)}>Volver</button></div>)}
+      {ruta.sec === 'rendimiento' && <Rendimiento key={p.id} p={p} recs={recs} recsGaraje={recsGaraje} facturas={facturasSum} gastos={gastos} onCambio={refrescar} />}
+      {ruta.sec === 'editar' && <PropiedadForm key={p.id} inicial={p} onGuardada={async () => { await recargarTodo(); ir(p.id, 'menu') }} onCancelar={() => ir(p.id, 'menu')} onEliminada={async () => { await cargarGlobal(); ir(null) }} />}
+      {!SECCIONES_PROPIAS.includes(ruta.sec) && <PropiedadMenu p={p} onIr={sec => ir(p.id, sec)} />}
     </div>)
   return (
     <main>

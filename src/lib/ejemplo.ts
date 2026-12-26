@@ -13,6 +13,7 @@ export function datosEjemplo(d = new Date()): DatosApp {
   const altaGaraje = `${anio - 1}-09-02T10:00:00.000Z`
   const lu = { inq_dni: '00000000T', inq_direccion: 'Calle Ejemplo 1, Sevilla', inq_telefono: '600 000 001' }
   const ma = { inq_dni: '00000001R', inq_direccion: 'Calle Ejemplo 1, Sevilla', inq_telefono: '600 000 002' }
+  const garajeInq = { inq_nombre: 'Carlos Gil Ejemplo', inq_dni: '00000002W', inq_direccion: 'Calle Ejemplo 2, Sevilla', inq_telefono: '600 000 003' }
   return {
     perfil: {
       nombre: 'Ana García Ejemplo', dni: '00000000T', direccion: 'Calle Ejemplo 1, Sevilla',
@@ -21,11 +22,14 @@ export function datosEjemplo(d = new Date()): DatosApp {
     propiedades: [
       {
         id: CASA, tipo: 'casa', nombre: 'Vivienda de ejemplo', calle: 'Calle Ejemplo nº 1', codigo_postal: '41001',
-        ciudad: 'Sevilla', provincia: 'Sevilla', gestiona_agua: true, gestiona_luz: true, gestiona_gas: false, created_at: altaCasa,
+        ciudad: 'Sevilla', provincia: 'Sevilla', gestiona_agua: true, gestiona_luz: true, gestiona_gas: false,
+        gestiona_internet: true, gestiona_comunidad: true, reparto_suministros: 'habitaciones', created_at: altaCasa,
       },
       {
         id: GARAJE, tipo: 'garaje', nombre: 'Garaje de ejemplo', calle: 'Calle Ejemplo nº 1', codigo_postal: '41001',
-        ciudad: 'Sevilla', provincia: 'Sevilla', gestiona_agua: false, gestiona_luz: false, gestiona_gas: false, created_at: altaGaraje,
+        ciudad: 'Sevilla', provincia: 'Sevilla', gestiona_agua: false, gestiona_luz: false, gestiona_gas: false,
+        gestiona_internet: false, gestiona_comunidad: true, reparto_suministros: 'habitaciones',
+        ...garajeInq, precio_mensual: 70, ipc: 2.5, deuda_inicial: 0, created_at: altaGaraje,
       },
     ],
     habitaciones: [
@@ -67,19 +71,41 @@ export function datosEjemplo(d = new Date()): DatosApp {
     recibos_garaje: [
       {
         id: 'ddddddd1-dddd-4ddd-8ddd-ddddddddddd1', propiedad_id: GARAJE, anio, mes: 0, fecha_pago: `${anio}-01-03`,
-        precio: 70, ipc: 2.5, concepto: 'Alquiler de plaza de garaje', created_at: `${anio}-01-03T10:00:00.000Z`,
+        precio: 70, ipc: 2.5, concepto: 'Alquiler de plaza de garaje', ...garajeInq, importe_pagado: 71.75,
+        created_at: `${anio}-01-03T10:00:00.000Z`,
       },
     ],
     facturas_suministros: [
       {
         id: 'eeeeeee1-eeee-4eee-8eee-eeeeeeeeeee1', propiedad_id: CASA, tipo: 'agua', proveedor: 'EMASESA',
-        anio, mes: 0, importe: 78.75, periodo_desde: `${anio - 1}-12-01`, periodo_hasta: `${anio - 1}-12-31`,
-        fecha_notificacion: `${anio}-01-10`, fecha_cobro: `${anio}-01-20`, nota: 'Factura de ejemplo', created_at: `${anio}-01-10T10:00:00.000Z`,
+        anio, mes: 0, importe: 78.75, fecha_cargo: `${anio}-01-08`, fecha_notificacion: `${anio}-01-10`,
+        fecha_pago: `${anio}-01-20`, nota: 'Factura de ejemplo', created_at: `${anio}-01-10T10:00:00.000Z`,
       },
       {
         id: 'eeeeeee2-eeee-4eee-8eee-eeeeeeeeeee2', propiedad_id: CASA, tipo: 'luz', proveedor: 'Comercializadora Ejemplo',
-        anio, mes: 0, importe: 95.4, periodo_desde: `${anio - 1}-12-01`, periodo_hasta: `${anio - 1}-12-31`,
-        fecha_notificacion: `${anio}-01-12`, fecha_cobro: `${anio}-01-22`, nota: '', created_at: `${anio}-01-12T10:00:00.000Z`,
+        anio, mes: 0, importe: 95.4, fecha_cargo: `${anio}-01-10`, fecha_notificacion: `${anio}-01-12`,
+        fecha_pago: `${anio}-01-22`, nota: '', created_at: `${anio}-01-12T10:00:00.000Z`,
+      },
+      {
+        id: 'eeeeeee3-eeee-4eee-8eee-eeeeeeeeeee3', propiedad_id: CASA, tipo: 'internet', proveedor: 'Operadora Ejemplo',
+        anio, mes: 0, importe: 35, fecha_cargo: `${anio}-01-05`, fecha_notificacion: `${anio}-01-08`,
+        nota: 'Pendiente de pago del inquilino', created_at: `${anio}-01-08T10:00:00.000Z`,
+      },
+      {
+        id: 'eeeeeee4-eeee-4eee-8eee-eeeeeeeeeee4', propiedad_id: CASA, tipo: 'comunidad', proveedor: 'Comunidad de vecinos',
+        anio, mes: 0, importe: 45, fecha_cargo: `${anio}-01-03`, fecha_notificacion: `${anio}-01-05`,
+        fecha_pago: `${anio}-01-15`, nota: '', created_at: `${anio}-01-05T10:00:00.000Z`,
+      },
+    ],
+    contratos: [],
+    gastos: [
+      {
+        id: 'fffffff1-ffff-4fff-8fff-fffffffffff1', propiedad_id: CASA, tipo: 'ibi', concepto: 'IBI anual',
+        importe: 180, fecha: `${anio}-01-20`, anio, mes: 0, nota: '', created_at: `${anio}-01-20T10:00:00.000Z`,
+      },
+      {
+        id: 'fffffff2-ffff-4fff-8fff-fffffffffff2', propiedad_id: CASA, tipo: 'reparacion', concepto: 'Reparación de grifo',
+        importe: 65, fecha: `${anio}-01-25`, anio, mes: 0, nota: '', created_at: `${anio}-01-25T10:00:00.000Z`,
       },
     ],
   }

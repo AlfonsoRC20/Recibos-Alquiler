@@ -1,12 +1,16 @@
 // Copias de seguridad: exportar e importar todos los datos en un archivo JSON.
-import type {
-  FacturaSuministro, Habitacion, PagoHabitacion, Perfil, Propiedad, Recibo, ReciboGaraje, TipoSuministro,
+import {
+  TIPOS_GASTO, TIPOS_SUMINISTRO,
+  type Contrato, type FacturaSuministro, type Gasto, type Habitacion, type PagoHabitacion, type Perfil,
+  type Propiedad, type Recibo, type ReciboGaraje, type TipoGasto, type TipoSuministro,
 } from '../types'
 import { ErrorDatos, enTx, pedir } from './db'
 import { aErrorDatos, reemplazarDatos, volcarDatos, type DatosApp, type Resultado } from './datos'
 
 export const APP_ID = 'recibos-alquiler'
-export const VERSION_COPIA = 1
+// Versión 2: contratos guardados, gastos/rendimiento, internet y comunidad, inquilino de garaje y estados de cobro.
+// Las copias de la versión 1 se siguen pudiendo importar.
+export const VERSION_COPIA = 2
 export const DIAS_AVISO_COPIA = 30
 
 export type Copia = { app: typeof APP_ID; version: number; exportado: string; datos: DatosApp }
@@ -125,6 +129,13 @@ function normalizarDatos(b: Obj): DatosApp {
     telefono: texto(pb.telefono), iban: texto(pb.iban), banco: texto(pb.banco),
   }
 
+  const listaOpcional = (clave: string): unknown[] => {
+    const v = b[clave]
+    if (v === undefined || v === null) return []
+    if (!Array.isArray(v)) throw new ErrorDatos(`La copia no contiene la lista «${clave}».`)
+    return v
+  }
+
   const propiedades: Propiedad[] = lista('propiedades').map((v, i) => {
     const x = objeto(v, 'propiedades', i)
     const tipo = x.tipo === 'casa' || x.tipo === 'garaje' ? x.tipo : null
@@ -135,6 +146,15 @@ function normalizarDatos(b: Obj): DatosApp {
       gestiona_agua: tipo === 'casa' && x.gestiona_agua === true,
       gestiona_luz: tipo === 'casa' && x.gestiona_luz === true,
       gestiona_gas: tipo === 'casa' && x.gestiona_gas === true,
+      gestiona_internet: tipo === 'casa' && x.gestiona_internet === true,
+      // En los garajes la comunidad se da por activa salvo que se indique lo contrario (las copias antiguas no la traían).
+      gestiona_comunidad: tipo === 'garaje' ? x.gestiona_comunidad !== false : x.gestiona_comunidad === true,
+      reparto_suministros: x.reparto_suministros === 'unico' ? 'unico' : 'habitaciones',
+      inq_nombre: texto(x.inq_nombre), inq_dni: texto(x.inq_dni),
+      inq_direccion: texto(x.inq_direccion), inq_telefono: texto(x.inq_telefono),
+      precio_mensual: numeroDe(x.precio_mensual, 'precio_mensual', 'propiedades', i),
+      ipc: numeroDe(x.ipc, 'ipc', 'propiedades', i),
+      deuda_inicial: numeroDe(x.deuda_inicial, 'deuda_inicial', 'propiedades', i),
       created_at: texto(x.created_at) || undefined,
     }
   })
@@ -189,34 +209,79 @@ function normalizarDatos(b: Obj): DatosApp {
     const x = objeto(v, 'recibos_garaje', i)
     const propiedad_id = texto(x.propiedad_id)
     if (!propiedad_id) throw new ErrorDatos(`Recibo de garaje sin propiedad en la posición ${i + 1}.`)
+    const importePagado = x.importe_pagado === undefined || x.importe_pagado === null || x.importe_pagado === ''
+      ? undefined : numeroDe(x.importe_pagado, 'importe_pagado', 'recibos_garaje', i)
     return {
       id: idDe(x, 'recibos_garaje', i), propiedad_id,
       anio: enteroDe(x.anio, 'anio', 'recibos_garaje', i, 1900, 3000),
       mes: enteroDe(x.mes, 'mes', 'recibos_garaje', i, 0, 11),
       fecha_pago: texto(x.fecha_pago), precio: numeroDe(x.precio, 'precio', 'recibos_garaje', i),
       ipc: numeroDe(x.ipc, 'ipc', 'recibos_garaje', i), concepto: texto(x.concepto, 'Alquiler de plaza de garaje'),
-      created_at: texto(x.created_at) || undefined,
+      inq_nombre: texto(x.inq_nombre), inq_dni: texto(x.inq_dni),
+      inq_direccion: texto(x.inq_direccion), inq_telefono: texto(x.inq_telefono),
+      importe_pagado: importePagado, created_at: texto(x.created_at) || undefined,
     }
   })
 
   const facturas_suministros: FacturaSuministro[] = lista('facturas_suministros').map((v, i) => {
     const x = objeto(v, 'facturas_suministros', i)
-    const tipo: TipoSuministro | null = x.tipo === 'agua' || x.tipo === 'luz' || x.tipo === 'gas' ? x.tipo : null
+    const tipo = TIPOS_SUMINISTRO.includes(x.tipo as TipoSuministro) ? (x.tipo as TipoSuministro) : null
     if (!tipo) throw new ErrorDatos(`Tipo de suministro no válido en la posición ${i + 1} de «facturas_suministros».`)
     const propiedad_id = texto(x.propiedad_id)
     if (!propiedad_id) throw new ErrorDatos(`Factura sin propiedad en la posición ${i + 1}.`)
+    const fechaCargo = textoONulo(x.fecha_cargo) ?? textoONulo(x.fecha_cobro)
+    const importeCobrado = x.importe_cobrado === undefined || x.importe_cobrado === null || x.importe_cobrado === ''
+      ? null : numeroDe(x.importe_cobrado, 'importe_cobrado', 'facturas_suministros', i)
     return {
       id: idDe(x, 'facturas_suministros', i), propiedad_id, tipo, proveedor: texto(x.proveedor),
       anio: enteroDe(x.anio, 'anio', 'facturas_suministros', i, 1900, 3000),
       mes: enteroDe(x.mes, 'mes', 'facturas_suministros', i, 0, 11),
       importe: numeroDe(x.importe, 'importe', 'facturas_suministros', i),
+      fecha_cargo: fechaCargo, fecha_cobro: fechaCargo,
+      fecha_notificacion: textoONulo(x.fecha_notificacion), fecha_pago: textoONulo(x.fecha_pago),
+      importe_cobrado: importeCobrado,
       periodo_desde: textoONulo(x.periodo_desde), periodo_hasta: textoONulo(x.periodo_hasta),
-      fecha_notificacion: textoONulo(x.fecha_notificacion), fecha_cobro: textoONulo(x.fecha_cobro),
       nota: texto(x.nota), created_at: texto(x.created_at) || undefined,
     }
   })
 
-  return { perfil, propiedades, habitaciones, recibos, pagos_habitacion, recibos_garaje, facturas_suministros }
+  const contratos: Contrato[] = listaOpcional('contratos').map((v, i) => {
+    const x = objeto(v, 'contratos', i)
+    const propiedad_id = texto(x.propiedad_id)
+    if (!propiedad_id) throw new ErrorDatos(`Contrato sin propiedad en la posición ${i + 1}.`)
+    const tipo = x.tipo === 'habitacion' || x.tipo === 'garaje' ? x.tipo : null
+    if (!tipo) throw new ErrorDatos(`Tipo de contrato no válido en la posición ${i + 1} de «contratos».`)
+    return {
+      id: idDe(x, 'contratos', i), propiedad_id, tipo, habitacion_id: textoONulo(x.habitacion_id),
+      fecha_contrato: texto(x.fecha_contrato), inicio: texto(x.inicio), fin: texto(x.fin),
+      inquilino_nombre: texto(x.inquilino_nombre), inquilino_dni: texto(x.inquilino_dni),
+      inquilino_direccion: texto(x.inquilino_direccion), inquilino_telefono: texto(x.inquilino_telefono),
+      renta: numeroDe(x.renta, 'renta', 'contratos', i), suministros: numeroDe(x.suministros, 'suministros', 'contratos', i),
+      fianza: numeroDe(x.fianza, 'fianza', 'contratos', i),
+      datos: esObj(x.datos) ? x.datos : {}, created_at: texto(x.created_at) || undefined,
+    }
+  })
+
+  const gastos: Gasto[] = listaOpcional('gastos').map((v, i) => {
+    const x = objeto(v, 'gastos', i)
+    const propiedad_id = texto(x.propiedad_id)
+    if (!propiedad_id) throw new ErrorDatos(`Gasto sin propiedad en la posición ${i + 1}.`)
+    const tipo = TIPOS_GASTO.includes(x.tipo as TipoGasto) ? (x.tipo as TipoGasto) : null
+    if (!tipo) throw new ErrorDatos(`Tipo de gasto no válido en la posición ${i + 1} de «gastos».`)
+    const fecha = texto(x.fecha)
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha)
+    if (!m) throw new ErrorDatos(`Fecha no válida en la posición ${i + 1} de «gastos».`)
+    const anio = Number(m[1]), mes = Number(m[2]) - 1
+    if (!Number.isInteger(anio) || anio < 1900 || anio > 3000 || mes < 0 || mes > 11)
+      throw new ErrorDatos(`Fecha no válida en la posición ${i + 1} de «gastos».`)
+    return {
+      id: idDe(x, 'gastos', i), propiedad_id, tipo, concepto: texto(x.concepto),
+      importe: numeroDe(x.importe, 'importe', 'gastos', i), fecha, anio, mes,
+      nota: texto(x.nota), created_at: texto(x.created_at) || undefined,
+    }
+  })
+
+  return { perfil, propiedades, habitaciones, recibos, pagos_habitacion, recibos_garaje, facturas_suministros, contratos, gastos }
 }
 
 export function validarCopia(textoJson: string): { datos?: DatosApp; error?: ErrorDatos } {

@@ -21,7 +21,8 @@ Sin Supabase, sin login, sin pings y sin pausas.
 ## Rutina mensual
 
 1. Abre la app (o el icono instalado). Si tienes PIN, introdúcelo.
-2. Trabaja con normalidad: recibos, pagos, suministros…
+2. Trabaja con normalidad: contratos, recibos, tabla de pagos de garajes, suministros
+   (agua, luz, gas, internet y comunidad) y rendimiento (ingresos − gastos).
 3. Al terminar, entra en **Mis datos → Exportar copia** y guarda el archivo
    `recibos-alquiler-copia-AAAA-MM-DD.json` en tu nube o en un pendrive.
 4. Si quieres usar los datos en otro dispositivo, lleva ese archivo y usa
@@ -57,6 +58,11 @@ Por eso:
 **Mis datos → Importar copia** y elige el archivo JSON. Se validan los datos y, si
 todo es correcto, se reemplazan todos los datos actuales (operación atómica: si el
 archivo no es válido, no se toca nada).
+
+La copia actual (versión 2) incluye también los **contratos guardados** y los **gastos**
+de rendimiento. Las copias de la versión anterior (sin contratos ni gastos) se importan
+sin problema: se completan con listas vacías. Una copia creada con una versión más nueva
+de la app se rechaza hasta que actualices la app.
 
 ### Cambiar de dispositivo o de dirección
 
@@ -107,7 +113,8 @@ Para pasar los datos a la app local:
      vuelve a ejecutar el script. Si el proyecto llevaba mucho tiempo pausado o se
      eliminó, los datos pueden no recuperarse: Supabase suele avisar en el panel.
 3. Abre la app nueva → **Mis datos → Importar copia** → elige el archivo.
-4. Comprueba propiedades, habitaciones, recibos, pagos, garajes y facturas.
+4. Comprueba propiedades, habitaciones, recibos, pagos, garajes, facturas, contratos y
+   gastos.
 5. Cuando estés tranquilo/a, borra el archivo de exportación del equipo si ya tienes
    copias guardadas en un sitio seguro, y elimina el proyecto de Supabase.
 
@@ -138,6 +145,11 @@ Revisa una vez al mes:
 | No aparece la opción de instalar | Falta HTTPS, ya está instalada o el navegador no lo permite | Usa la URL de producción (HTTPS) en Chrome/Edge/Safari; en iPhone, «Añadir a pantalla de inicio» |
 | Los cambios no se ven tras un despliegue | El service worker sirve la versión anterior | Cierra y vuelve a abrir la app con conexión; si no, recarga forzada |
 | Un recibo no se emite: «Ya hay un recibo emitido…» | Ya existe un recibo de esa habitación y mes | Anúlalo en «Historial» y emite otro |
+| Un recibo de garaje no se emite: «Ya hay un recibo de esta plaza para ese mes…» | Ya existe un recibo de esa plaza para ese mes | Elimínalo o deshaz el pago en «Recibos emitidos» antes de emitir otro |
+| Un mes del garaje aparece como pendiente y no debería | La tabla cuenta como pendientes los meses ya transcurridos sin recibo (desde enero o desde el alta de la plaza) a la última renta conocida | Emite el recibo de ese mes o revisa la deuda inicial en «Editar datos de la propiedad»; los meses futuros no suman deuda |
+| Un inquilino de garaje antiguo no aparece en un recibo nuevo | Cada recibo guarda el inquilino de su mes; los recibos nuevos toman los datos de la ficha de la plaza | Actualiza el inquilino en «Editar datos de la propiedad» antes de emitir los recibos nuevos |
+| «No se pudo guardar la factura…» o una factura antigua aparece sin fecha de cargo | Factura de una copia antigua con el campo `fecha_cobro` | La importación convierte `fecha_cobro` en fecha de cargo; si falta, edita la factura y complétala |
+| Una copia antigua dice «versión no compatible» | Archivo de una versión más nueva de la app o que no es una copia | Actualiza la app (recarga con conexión) o elige un archivo `recibos-alquiler-copia-*.json` |
 
 ## Costes
 

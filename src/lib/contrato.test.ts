@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest'
-import { bloques, diaMes, fechaLarga, generarContrato, nombreContrato, textoDe, type DatosContrato } from './contrato'
+import {
+  bloques, bloquesGaraje, diaMes, fechaLarga, generarContrato, generarContratoGaraje, nombreContrato, nombreContratoGaraje, textoDe,
+  type DatosContrato, type DatosContratoGaraje,
+} from './contrato'
 
 const base: DatosContrato = {
   lugar: 'Ciudad', fechaContrato: '2026-09-01',
@@ -40,4 +43,29 @@ test('genera un PDF de varias páginas con inventario y nombre ordenado', () => 
   expect(Buffer.from(doc.output('arraybuffer')).subarray(0, 5).toString()).toBe('%PDF-')
   expect(nombreContrato(base, 'Vivienda')).toBe('2026 09 01 ARRENDAMIENTO DE VIVIENDA Vivienda Inquilina Habitación 1.pdf')
   expect(generarContrato({ ...base, inventario: null }).getNumberOfPages()).toBeLessThan(doc.getNumberOfPages())
+})
+
+const garaje: DatosContratoGaraje = {
+  lugar: 'Ciudad', fechaContrato: '2026-09-01',
+  arrendador: base.arrendador,
+  arrendataria: base.arrendataria,
+  plaza: { nombre: 'Plaza 3', calle: 'Calle Inventada 1', ciudad: 'Ciudad' },
+  inicio: '2026-09-01', fin: '2027-08-31', renta: 75, ipc: 2.5, fechaReserva: '2026-08-15', reserva: 75,
+}
+
+test('el contrato de garaje incluye los datos de arrendador, inquilino, plaza, renta e IPC', () => {
+  const t = textoDe(bloquesGaraje(garaje, 2))
+  for (const s of ['CONTRATO DE ARRENDAMIENTO DE PLAZA DE GARAJE', 'a 1 de septiembre de 2026.',
+    'Dña. Inquilina Uno Ejemplo con Dni española: AA0000001', 'plaza de garaje Plaza 3', 'Calle Inventada 1',
+    'desde el 1 de septiembre, del presente año 2026, hasta el 31 de agosto de 2027', '75,00 € (SETENTA Y CINCO EUROS)',
+    'IPC aplicado es del 2,50 %', 'un total de 75,00€ (Setenta y cinco euros)', 'constando cada ejemplar de 2 folios'])
+    expect(t).toContain(s)
+  expect(t).not.toContain('vivienda amueblada')
+})
+
+test('genera el contrato de garaje en PDF con nombre ordenado', () => {
+  const doc = generarContratoGaraje(garaje)
+  expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(2)
+  expect(Buffer.from(doc.output('arraybuffer')).subarray(0, 5).toString()).toBe('%PDF-')
+  expect(nombreContratoGaraje(garaje, 'Garaje Centro')).toBe('2026 09 01 ARRENDAMIENTO DE PLAZA DE GARAJE Garaje Centro Inquilina.pdf')
 })

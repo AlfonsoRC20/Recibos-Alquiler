@@ -1,11 +1,11 @@
 // Base de datos local del navegador (IndexedDB). Los datos no salen del dispositivo.
 
 export const NOMBRE_BD = 'recibos-alquiler'
-const VERSION_BD = 1
+const VERSION_BD = 2
 
 export const ALMACENES = [
   'perfil', 'propiedades', 'habitaciones', 'recibos', 'pagos_habitacion',
-  'recibos_garaje', 'facturas_suministros', 'ajustes',
+  'recibos_garaje', 'facturas_suministros', 'contratos', 'gastos', 'ajustes',
 ] as const
 export type Almacen = (typeof ALMACENES)[number]
 
